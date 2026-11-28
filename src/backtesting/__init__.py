@@ -1,0 +1,3 @@
+"""
+MarketMind Strategy Backtesting Package
+"""

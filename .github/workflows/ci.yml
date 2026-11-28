@@ -1,0 +1,45 @@
+name: MarketMind CI
+
+on:
+  push:
+    branches: [ "main", "rudy/main", "master" ]
+  pull_request:
+    branches: [ "main", "rudy/main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff pytest
+          pip install -r requirements.txt
+
+      - name: Run Ruff Linter
+        run: |
+          ruff check src/ tests/ dashboard/
+
+      - name: Run Pytest Test Suite
+        env:
+          PYTHONPATH: "."
+          DATABASE_URL: "sqlite:///./test_ci.db"
+          MLFLOW_TRACKING_URI: "sqlite:///./test_ci_mlflow.db"
+        run: |
+          pytest tests/ -v
+
+      - name: Validate Docker Compose Configuration
+        run: |
+          docker compose config -q
