@@ -13,11 +13,14 @@ pinned: false
 **Automated Financial Earnings Call Analysis and Market Signal Generation Pipeline**
 
 [![MarketMind CI](https://github.com/gourab007-ai/MarketMind/actions/workflows/ci.yml/badge.svg)](https://github.com/gourab007-ai/MarketMind/actions/workflows/ci.yml)
+[![Live App](https://img.shields.io/badge/Live%20Demo-Streamlit%20Cloud-FF4B4B?logo=streamlit&logoColor=white)](https://marketmind-gg.streamlit.app/)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/LightGBM-ML%20Pipeline-9C27B0)
 ![License](https://img.shields.io/badge/License-Academic-lightgrey)
+
+🌐 **Live Interactive Terminal:** **[marketmind-gg.streamlit.app](https://marketmind-gg.streamlit.app/)**
 
 > ⚠️ **Disclaimer:** This project is for educational and research purposes only. It is not financial advice. Do not use for real-money trading.
 
@@ -158,7 +161,7 @@ MarketMind is configured for zero-cost cloud deployment using **Render** for the
    MARKETMIND_API_URL = "https://marketmind-api.onrender.com"
    GEMINI_API_KEY = "your_gemini_api_key_here"
    ```
-4. Streamlit installs `dashboard/requirements.txt` instantly and links to your live Render backend.
+4. Streamlit installs `dashboard/requirements.txt` instantly and serves the live terminal at **[marketmind-gg.streamlit.app](https://marketmind-gg.streamlit.app/)**.
 
 ---
 

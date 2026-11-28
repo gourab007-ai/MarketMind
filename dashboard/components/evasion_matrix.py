@@ -12,8 +12,6 @@ import streamlit as st
 from dashboard.styles import TOKENS, badge_html
 
 
-def render_evasion_matrix(evasion_data: list[dict[str, Any]], audit_data: dict[str, Any]) -> None:
-    """Renders the Evasion & Forensic Audit tab."""
 def _format_mmss(seconds: float | None) -> str:
     """Convert seconds into MM:SS timestamp label."""
     if seconds is None:
@@ -114,7 +112,6 @@ def render_evasion_matrix(
         with st.container():
             st.markdown(
                 f"""
-                <div class="mm-card" style="margin-bottom:12px;">
                 <div class="mm-card" style="margin-bottom:8px;">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
                     <div>

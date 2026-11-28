@@ -24,7 +24,6 @@ from src.config import REPORTS_DIR, DISCLAIMER
 from src.db.connection import get_session
 from src.db.models import (
     EarningsCall, Company, TranscriptSegment, ExtractedMetric,
-    SentimentScore, EvasionScore, Signal,
     SentimentScore, EvasionScore, Signal, DueDiligenceQuestion,
     PredictedDirection, SpeakerRole
 )

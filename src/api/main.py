@@ -18,7 +18,6 @@ if str(PROJECT_ROOT) not in sys.path:
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, UploadFile, File, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
 from fastapi.responses import PlainTextResponse, FileResponse, Response
 from pydantic import BaseModel, ConfigDict
 from loguru import logger
@@ -65,7 +64,10 @@ app = FastAPI(
 )
 
 # Enable CORS for frontend integration
-ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:8501,http://localhost:8502").split(",")
+ALLOWED_ORIGINS = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:8501,http://localhost:8502,https://marketmind-gg.streamlit.app",
+).split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,

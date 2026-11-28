@@ -430,7 +430,7 @@ def get_mock_due_diligence_questions(call_id: int, ticker: str = "NVDA") -> list
             "rank": 3,
             "peer_ticker": "ASML",
             "peer_evidence_quote": "Equipment vendor flagged regional export-control licensing delays weighing on near-term China shipments.",
-            "question_text": f"Can management quantify the revenue and inventory write-down risk if tighter export licensing hits next quarter's shipments?",
+            "question_text": "Can management quantify the revenue and inventory write-down risk if tighter export licensing hits next quarter's shipments?",
         },
         {
             "rank": 4,
