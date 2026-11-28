@@ -53,11 +53,12 @@ def render_hero_kpis(signal_data: dict[str, Any], tone_data: dict[str, Any], eva
 
     with col2:
         conf_tone = "bull" if conf >= 0.75 else ("warn" if conf >= 0.60 else "bear")
+        probs = signal_data.get("probabilities") or (signal_data.get("shap") or {}).get("probabilities") or {}
         st.markdown(
             kpi_card_html(
                 label="Model Confidence",
                 value=f"{conf * 100:.1f}%",
-                sub=f"Prob: Pos {signal_data.get('probabilities', {}).get('POSITIVE', 0):.2f} | Neg {signal_data.get('probabilities', {}).get('NEGATIVE', 0):.2f}",
+                sub=f"Prob: Pos {probs.get('POSITIVE', 0):.2f} | Neg {probs.get('NEGATIVE', 0):.2f}",
                 tone=conf_tone,
             ),
             unsafe_allow_html=True,

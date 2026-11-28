@@ -72,6 +72,7 @@ class TestMarketMindAPI(unittest.TestCase):
         self.assertGreater(len(calls), 0)
         first_call = calls[0]
         self.assertIn("call_id", first_call)
+        self.assertIn("company_name", first_call)
         self.assertIn("quarter", first_call)
         self.assertIn("fiscal_year", first_call)
 
@@ -92,6 +93,7 @@ class TestMarketMindAPI(unittest.TestCase):
         if resp.status_code == 200:
             data = resp.json()
             self.assertIn("predicted_signal", data)
+            self.assertIn("probabilities", data)
             self.assertIn("shap", data)
         else:
             self.assertEqual(resp.status_code, 404)

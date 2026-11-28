@@ -111,12 +111,14 @@ class EarningsCallSummary(BaseModel):
     call_id: int
     company_id: int
     ticker: str
+    company_name: Optional[str] = None
     quarter: str
     fiscal_year: int
     call_date: str
     status: str
     signal: Optional[str] = None
     confidence: Optional[float] = None
+    expected_return: Optional[float] = None
 
 
 class MetricResponse(BaseModel):
@@ -182,12 +184,14 @@ def list_calls():
                     call_id=c.call_id,
                     company_id=c.company_id,
                     ticker=company.ticker if company else "UNKNOWN",
+                    company_name=company.company_name if company else None,
                     quarter=c.quarter,
                     fiscal_year=c.fiscal_year,
                     call_date=c.call_date.isoformat(),
                     status=c.status.value if c.status else "completed",
                     signal=sig.predicted_direction.value if sig else None,
                     confidence=sig.confidence if sig else None,
+                    expected_return=sig.expected_return if sig else None,
                 )
             )
         return summaries
@@ -617,11 +621,24 @@ def get_signal_with_shap(call_id: int):
             mock_s = get_mock_signal_data(call_id)
             shap_result = mock_s.get("shap", {})
 
+        probabilities = shap_result.get("probabilities")
+        if not probabilities:
+            direction_upper = sig.predicted_direction.value.upper()
+            conf_val = float(sig.confidence or 0.70)
+            rem = max(0.0, round(1.0 - conf_val, 4))
+            probabilities = {
+                "POSITIVE": round(conf_val if direction_upper == "POSITIVE" else rem * 0.4, 4),
+                "NEUTRAL": round(conf_val if direction_upper == "NEUTRAL" else rem * 0.6, 4),
+                "NEGATIVE": round(conf_val if direction_upper == "NEGATIVE" else rem * 0.4, 4),
+            }
+
         return {
             "call_id": call_id,
             "predicted_signal": sig.predicted_direction.value,
             "confidence": sig.confidence,
             "expected_return": sig.expected_return,
+            "base_value": shap_result.get("base_value", 0.05),
+            "probabilities": probabilities,
             "top_features": sig.top_features or [],
             "shap": shap_result,
         }

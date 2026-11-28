@@ -55,10 +55,11 @@ def build_shap_waterfall_figure(shap_data: dict[str, Any], base_value: float = 0
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(13, 18, 26, 0.6)",
         font={"color": TOKENS["text_secondary"], "family": "Inter", "size": 11},
-        height=380,
-        margin={"l": 40, "r": 40, "t": 50, "b": 60},
+        height=410,
+        margin={"l": 45, "r": 30, "t": 50, "b": 90},
         xaxis={
             "showgrid": False,
+            "automargin": True,
             "tickangle": -25,
             "tickfont": {"size": 10.5, "family": "JetBrains Mono", "color": TOKENS["text_secondary"]},
             "linecolor": TOKENS["border_subtle"],
@@ -80,8 +81,8 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
     pred_signal = str(signal_data.get("predicted_signal", "NEUTRAL")).upper()
     conf = float(signal_data.get("confidence") or 0.70)
     exp_return = float(signal_data.get("expected_return") or 0.0)
-    probabilities = signal_data.get("probabilities") or {"POSITIVE": 0.33, "NEUTRAL": 0.34, "NEGATIVE": 0.33}
     shap_data = signal_data.get("shap") or {}
+    probabilities = signal_data.get("probabilities") or shap_data.get("probabilities") or {"POSITIVE": 0.33, "NEUTRAL": 0.34, "NEGATIVE": 0.33}
 
     st.markdown('<div class="mm-section-hdr">Model Predictions & Explainability Engine</div>', unsafe_allow_html=True)
 

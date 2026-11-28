@@ -81,7 +81,8 @@ def main():
 
         # API Connection Health Badge & Refresh Button
         if client.is_live:
-            st.markdown(badge_html(f"🟢 API: LIVE ({client.base_url})", "bull"), unsafe_allow_html=True)
+            st.markdown(badge_html("🟢 API: LIVE", "bull"), unsafe_allow_html=True)
+            st.caption(f"Connected: `{client.base_url}`")
         else:
             st.markdown(badge_html("🟡 MODE: DEMO FALLBACK", "warn"), unsafe_allow_html=True)
 
@@ -204,7 +205,7 @@ def main():
           <div>
             <div style="display:flex; align-items:center; gap:8px;">
               <h2 style="margin:0; font-weight:800; font-size:22px; color:{TOKENS['text_primary']};">
-                {curr_call.get('company_name', selected_ticker)} ({selected_ticker})
+                {curr_call.get('company_name') or selected_ticker} ({selected_ticker})
               </h2>
               {badge_html(f"{curr_call.get('quarter')} FY{curr_call.get('fiscal_year')}", "info")}
             </div>

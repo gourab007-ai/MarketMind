@@ -12,7 +12,7 @@ Populates SQLite / Postgres database with realistic, verified semiconductor data
 - LightGBM prediction signals with SHAP feature attributions
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from loguru import logger
 
 from src.db.models import (
@@ -131,18 +131,28 @@ def seed_demo_data(session) -> None:
                 (9, "Jensen Huang", SpeakerRole.CEO, SegmentType.PREPARED_REMARKS,
                  "Closing Remarks: The era of generative AI is at a major inflection point. Computing demand is compounding across reasoning models, agentic workflows, and physical robotics.",
                  0.85, 0.12, 0.03, 0.82),
+                (10, "Vivek Arya (Bank of America)", SpeakerRole.ANALYST, SegmentType.QA_QUESTION,
+                 "Sovereign AI & Power Efficiency Q&A: How should we think about sovereign AI demand beyond Western Europe, and are datacenter power constraints causing order pushouts?",
+                 0.25, 0.65, 0.10, 0.15),
+                (11, "Jensen Huang", SpeakerRole.CEO, SegmentType.QA_ANSWER,
+                 "Sovereign Efficiency Response: Sovereign AI is accelerating across India, Japan, and the Middle East. Liquid-cooled GB200 racks deliver 25x better energy efficiency per token.",
+                 0.74, 0.22, 0.04, 0.70),
             ]
 
             seg_objs = []
             for order, speaker, role, seg_type, text, pos, neu, neg, comp in segments_data:
+                start_sec = round(180.0 + (order - 1) * 210.0, 1)
+                end_sec = round(start_sec + 45.0, 1)
                 seg = TranscriptSegment(
                     call_id=1,
                     segment_order=order,
+                    start_time=start_sec,
+                    end_time=end_sec,
                     speaker_label=speaker,
                     speaker_role=role,
                     segment_type=seg_type,
                     text=text,
-                    created_at=datetime.utcnow(),
+                    created_at=datetime.now(timezone.utc),
                 )
                 session.add(seg)
                 session.flush()
@@ -155,12 +165,12 @@ def seed_demo_data(session) -> None:
                     neutral_score=neu,
                     negative_score=neg,
                     compound_score=comp,
-                    created_at=datetime.utcnow(),
+                    created_at=datetime.now(timezone.utc),
                 )
                 session.add(sent)
                 seg_objs.append(seg)
             session.commit()
-            logger.info("Seeded 9 transcript segments & FinBERT sentiments for call #1.")
+            logger.info("Seeded 11 transcript segments & FinBERT sentiments for call #1.")
 
             # Evasion Scores for Call 1
             if session.query(EvasionScore).filter_by(call_id=1).count() == 0:
@@ -175,6 +185,14 @@ def seed_demo_data(session) -> None:
                     ),
                     EvasionScore(
                         call_id=1,
+                        question_segment_id=seg_objs[9].segment_id,
+                        answer_segment_id=seg_objs[10].segment_id,
+                        evasion_score=0.24,
+                        is_evasive=False,
+                        reason="Directly articulated regional sovereign AI demand and addressed power/thermal constraints with concrete 25x GB200 efficiency figures.",
+                    ),
+                    EvasionScore(
+                        call_id=1,
                         question_segment_id=seg_objs[6].segment_id,
                         answer_segment_id=seg_objs[7].segment_id,
                         evasion_score=0.52,
@@ -184,7 +202,7 @@ def seed_demo_data(session) -> None:
                 ]
                 session.add_all(evasions)
                 session.commit()
-                logger.info("Seeded 2 evasion scores for call #1.")
+                logger.info("Seeded 3 evasion scores for call #1.")
 
         # 4. Extracted Metrics for Call 1
         if session.query(ExtractedMetric).filter_by(call_id=1).count() == 0:
