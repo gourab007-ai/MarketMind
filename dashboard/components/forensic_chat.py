@@ -41,7 +41,7 @@ def _format_citation_html(c: dict[str, Any]) -> str:
 
 def render_forensic_chat(call_id: int, api_client: Any) -> None:
     """Renders the AI Forensic Analyst RAG Chat interface."""
-    st.markdown('<div class="mm-section-hdr">Grounded Forensic AI Analyst (RAG: Gemini 3.5 Flash + ChromaDB)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="mm-section-hdr">Grounded Forensic AI Analyst (RAG: Gemini 3.8 Flash + ChromaDB)</div>', unsafe_allow_html=True)
     st.caption("Ask adversarial forensic questions grounded in full transcript segments and SEC Form 10-Q/10-K filings with inline verifiable citations.")
 
     session_key = f"chat_messages_{call_id}"

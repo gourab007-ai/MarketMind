@@ -8,7 +8,7 @@ Merged dual-mode agent:
   Mode 2 → Interactive RAG Chat
            Evidence-grounded Q&A with source citations.
 
-LLM: Gemini 2.0 Flash (free tier via Google AI Studio)
+LLM: Gemini 3.8 Flash (via Google AI Studio, configurable via GEMINI_MODEL)
      Requires: GEMINI_API_KEY in .env
 
 Vector DB: ChromaDB (local, no cost)
@@ -40,11 +40,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-CANDIDATE_MODELS = [
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+CANDIDATE_MODELS = list(dict.fromkeys([
+    GEMINI_MODEL,
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash-lite",
     "gemini-2.0-flash",
-    "gemini-1.5-flash",
-    "gemini-1.5-pro",
-]
+]))
 
 # Rate limit guard (free tier: 15 RPM)
 import time
