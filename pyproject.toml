@@ -5,7 +5,7 @@ description = "Automated Financial Earnings Call Analysis and Market Signal Gene
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [
-    { name = "Gourab (gourab007-ai)", email = "gourabg189@email.com" },
+    { name = "Gourab Ghosh (gourab007-ai)", email = "gourabg189@gmail.com" },
 ]
 keywords = ["finance", "nlp", "finbert", "rag", "lightgbm", "fastapi", "streamlit"]
 

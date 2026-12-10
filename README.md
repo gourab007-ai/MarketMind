@@ -195,7 +195,7 @@ Input → Ingestion → Transcription → Speaker ID → Segmentation
 
 ## 👤 Author
 
-- **Gourab ([gourab007-ai](https://github.com/gourab007-ai))**
+- **Gourab Ghosh ([gourab007-ai](https://github.com/gourab007-ai))**
 
 ---
 

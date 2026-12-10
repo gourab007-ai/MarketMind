@@ -34,7 +34,7 @@ OUT_DIR = PROJECT_ROOT / "data" / "raw" / "sec_filings"
 
 # EDGAR requires a user-agent identifying yourself
 HEADERS = {
-    "User-Agent": "MarketMind Academic Research Project gourabg189@email.com",
+    "User-Agent": "MarketMind Academic Research Project gourabg189@gmail.com",
     "Accept-Encoding": "gzip, deflate",
 }
 
