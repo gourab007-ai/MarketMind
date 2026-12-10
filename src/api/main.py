@@ -94,9 +94,39 @@ def get_agent(use_rag: bool = True):
     return _agent_cache[use_rag]
 
 report_gen = ReportGenerator()
+_matrix_cache = None
 
 
-# ---- Pydantic Schemas ----
+def _get_cached_feature_row(call_id: int, session) -> Optional[Dict[str, Any]]:
+    """Look up precomputed feature row from train_matrix.parquet if available."""
+    global _matrix_cache
+    matrix_path = PROJECT_ROOT / "data" / "processed" / "features" / "train_matrix.parquet"
+    if _matrix_cache is None and matrix_path.exists():
+        try:
+            import pandas as pd
+            _matrix_cache = pd.read_parquet(matrix_path)
+        except Exception as e:
+            logger.debug(f"Could not read feature matrix: {e}")
+            return None
+
+    if _matrix_cache is None or _matrix_cache.empty:
+        return None
+
+    match = _matrix_cache[_matrix_cache["call_id"] == call_id]
+    if match.empty:
+        ec = session.query(EarningsCall).filter_by(call_id=call_id).first()
+        if ec:
+            co = session.query(Company).filter_by(company_id=ec.company_id).first()
+            if co:
+                match = _matrix_cache[
+                    (_matrix_cache["ticker"] == co.ticker)
+                    & (_matrix_cache["quarter"] == ec.quarter)
+                    & (_matrix_cache["fiscal_year"] == ec.fiscal_year)
+                ]
+    if not match.empty:
+        return match.iloc[0].to_dict()
+    return None
+
 
 class CompanyResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -145,8 +175,6 @@ class EvasionResponse(BaseModel):
     start_time: Optional[float] = None
     end_time: Optional[float] = None
 
-
-# ---- API Endpoints ----
 
 @app.api_route("/health", methods=["GET", "HEAD"], tags=["System"])
 def health_check():
@@ -513,10 +541,6 @@ async def upload_transcript(file: UploadFile = File(...)):
 
 
 
-# ══════════════════════════════════════════════════════════════════
-# Stage 2 — RAG + Prediction Endpoints
-# ══════════════════════════════════════════════════════════════════
-
 class ChatRequest(BaseModel):
     question: str
     use_rag: bool = True
@@ -598,21 +622,28 @@ def get_signal_with_shap(call_id: int):
             evasive_cnt = sum(1 for e in evas if e.is_evasive)
 
             acct = session.query(AccountabilityFinding).filter_by(call_id=call_id).all()
+            matrix_row = _get_cached_feature_row(call_id, session) or {}
+
+            def _fval(key: str, default: float) -> float:
+                val = matrix_row.get(key)
+                if val is None or val != val:  # handles NaN
+                    return default
+                return float(val)
 
             feat_vec = {
-                "sent_ceo": avg_sent.get("ceo", 0.73),
-                "sent_cfo": avg_sent.get("cfo", 0.39),
-                "sent_analyst": avg_sent.get("analyst", -0.06),
-                "sent_ceo_delta": avg_sent.get("ceo", 0.73) - avg_sent.get("cfo", 0.39),
-                "sent_cfo_delta": 0.0,
-                "evasion_mean": avg_evasion if evas else 0.14,
-                "evasion_max": max((e.evasion_score for e in evas), default=0.78),
-                "evasive_count": float(evasive_cnt) if evas else 2.0,
-                "revenue_qoq_pct": 16.8 if sig.predicted_direction.value == "positive" else -6.2,
-                "margin_qoq_pp": 1.4 if sig.predicted_direction.value == "positive" else -3.8,
-                "discrepancy_count": float(len(acct)),
-                "momentum_30d": 0.345,
-                "volatility_30d": 0.421,
+                "sent_ceo": avg_sent.get("ceo", _fval("sent_ceo", 0.0)),
+                "sent_cfo": avg_sent.get("cfo", _fval("sent_cfo", 0.0)),
+                "sent_analyst": avg_sent.get("analyst", _fval("sent_analyst", 0.0)),
+                "sent_ceo_delta": _fval("sent_ceo_delta", avg_sent.get("ceo", 0.0) - avg_sent.get("cfo", 0.0)),
+                "sent_cfo_delta": _fval("sent_cfo_delta", 0.0),
+                "evasion_mean": avg_evasion if evas else _fval("evasion_mean", 0.14),
+                "evasion_max": max((e.evasion_score for e in evas), default=_fval("evasion_max", 0.50)),
+                "evasive_count": float(evasive_cnt) if evas else _fval("evasive_count", 0.0),
+                "revenue_qoq_pct": _fval("revenue_qoq_pct", 16.8 if sig.predicted_direction.value == "positive" else -6.2),
+                "margin_qoq_pp": _fval("margin_qoq_pp", 1.4 if sig.predicted_direction.value == "positive" else -3.8),
+                "discrepancy_count": float(len(acct)) if acct else _fval("discrepancy_count", 0.0),
+                "momentum_30d": _fval("momentum_30d", 0.0),
+                "volatility_30d": _fval("volatility_30d", 30.0),
             }
 
             shap_result = predict_with_shap(feat_vec)
@@ -707,8 +738,6 @@ def list_predictions():
     finally:
         session.close()
 
-
-# ---- Monitoring & MLOps Endpoints ----
 
 @app.get("/api/monitoring/drift", tags=["Monitoring"])
 def get_drift_report():

@@ -6,10 +6,6 @@ Institutional Fintech Dark Terminal theme tokens, CSS injection, and HTML card/b
 from __future__ import annotations
 import streamlit as st
 
-# =============================================================================
-# DESIGN SYSTEM TOKENS
-# =============================================================================
-
 TOKENS: dict[str, str] = {
     # Surfaces & Canvas
     "bg_canvas": "#070A0F",

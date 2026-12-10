@@ -43,39 +43,33 @@ class MarketMindPipeline:
         self.report_generator = ReportGenerator()
 
     def process_pdf(self, pdf_path: Path | str) -> Dict[str, Any]:
-        """Run complete pipeline on a single raw PDF transcript."""
+        """Run the full analysis pipeline on a single raw PDF transcript."""
         pdf_path = Path(pdf_path)
-        logger.info(f"🚀 [Stage 1/6] Ingesting & Parsing Transcript: {pdf_path.name}")
+        logger.info(f"Ingesting transcript: {pdf_path.name}")
         init_database()
 
         session = get_session()
         try:
-            # 1. Parse & Ingest
             parsed = self.parser.parse(pdf_path)
             company, call, segments = save_parsed_to_db(parsed, session=session)
             call_id = call.call_id
 
-            # 2. Extract Metrics
-            logger.info(f"📊 [Stage 2/6] Extracting Financial Metrics (Call ID: {call_id})...")
+            logger.info(f"Extracting financial metrics for call_id={call_id}")
             metrics = self.metric_extractor.extract_for_call(call_id, session=session)
 
-            # 3. Sentiment Analysis
-            logger.info(f"🎭 [Stage 3/6] Analyzing Sentiment across {len(segments)} segments...")
-            sentiments = self.sentiment_analyzer.analyze_for_call(call_id, session=session)
+            logger.info(f"Running sentiment analysis across {len(segments)} segments")
+            self.sentiment_analyzer.analyze_for_call(call_id, session=session)
 
-            # 4. Evasion Detection
-            logger.info("🕵️ [Stage 4/6] Detecting Evasion in Q&A pairs...")
+            logger.info("Scoring Q&A pairs for evasion")
             evasions = self.evasion_detector.analyze_for_call(call_id, session=session)
 
-            # 5. Signal Generation
-            logger.info("🎯 [Stage 5/6] Generating Research Signal & Feature Drivers...")
+            logger.info("Computing signal and feature drivers")
             signal = self.signal_generator.compute_signal(call_id, session=session)
 
-            # 6. Report Generation
-            logger.info("📑 [Stage 6/6] Generating Comprehensive Report...")
-            report_md, report_path = self.report_generator.generate_report_markdown(call_id, session=session)
+            logger.info("Generating Markdown report")
+            _, report_path = self.report_generator.generate_report_markdown(call_id, session=session)
 
-            logger.info(f"🎉 Pipeline Completed for {company.ticker} {call.quarter} FY{call.fiscal_year}!")
+            logger.info(f"Completed pipeline for {company.ticker} {call.quarter} FY{call.fiscal_year}")
             return {
                 "call_id": call_id,
                 "ticker": company.ticker,

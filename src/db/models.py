@@ -18,8 +18,6 @@ import enum
 Base = declarative_base()
 
 
-# ---- Enums ----
-
 class CallStatus(enum.Enum):
     PENDING = "pending"
     PROCESSING = "processing"
@@ -67,8 +65,6 @@ class PredictedDirection(enum.Enum):
     NEUTRAL = "neutral"
 
 
-# ---- Models ----
-
 class Company(Base):
     """Company information"""
     __tablename__ = "companies"
@@ -98,7 +94,7 @@ class EarningsCall(Base):
     fiscal_year = Column(Integer, nullable=False)
     call_date = Column(Date, nullable=False)
     audio_path = Column(String(500))
-    audio_uri = Column(String(500))  # Rev. 2: Explicit URI/path for audio playback
+    audio_uri = Column(String(500))  # path/URI for audio clip playback
     transcript_path = Column(String(500))
     status = Column(SQLEnum(CallStatus), default=CallStatus.PENDING)
     source = Column(String(100))  # e.g., "uploaded", "sec_edgar", "seeking_alpha"
@@ -272,7 +268,7 @@ class ModelRun(Base):
 
 
 class DueDiligenceQuestion(Base):
-    """Top unasked counter-questions grounded in peer/historical analysis (Rev. 2)"""
+    """Top unasked counter-questions grounded in peer and historical analysis."""
     __tablename__ = "due_diligence_questions"
 
     id = Column(Integer, primary_key=True, autoincrement=True)

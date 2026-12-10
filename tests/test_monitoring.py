@@ -1,5 +1,5 @@
 """
-Tests for Stage 4: Feature & Prediction Drift Monitoring Engine
+Tests for feature and prediction drift monitoring engine.
 """
 
 import json

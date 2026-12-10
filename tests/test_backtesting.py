@@ -1,5 +1,5 @@
 """
-Tests for Stage 4: Quantitative Strategy Backtesting Module
+Tests for quantitative strategy backtesting module.
 """
 
 import unittest

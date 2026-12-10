@@ -138,7 +138,7 @@ class SignalGenerator:
 
         except Exception as e:
             session.rollback()
-            logger.error(f"❌ Failed signal generation for call_id={call_id}: {e}")
+            logger.error(f"Failed signal generation for call_id={call_id}: {e}")
             raise
         finally:
             if close_session:
@@ -173,10 +173,8 @@ class ReportGenerator:
             if not sig:
                 sig = self.signal_gen.compute_signal(call_id, session=session)
 
-            # Format Metrics Table
             metrics_rows = []
             for m in metrics:
-                unit_str = f" {m.unit}" if m.unit else ""
                 val_str = f"${m.value:.2f}B" if m.unit == "USD_B" else (f"{m.value:.1f}%" if m.unit == "percent" else f"${m.value:.2f}")
                 guidance_tag = "🔮 Guidance / Outlook" if m.is_guidance else "📊 Reported"
                 metrics_rows.append(f"| **{m.metric_name}** | {val_str} | {guidance_tag} | {m.confidence*100:.0f}% |")
@@ -296,13 +294,13 @@ class ReportGenerator:
             report_path = REPORTS_DIR / report_filename
 
             report_path.write_text(md_content, encoding="utf-8")
-            logger.info(f"✅ Generated report written to: {report_path}")
+            logger.info(f"Wrote Markdown report: {report_path}")
 
             return md_content, report_path
 
         except Exception as e:
             session.rollback()
-            logger.error(f"❌ Failed to generate report for call_id={call_id}: {e}")
+            logger.error(f"Failed to generate report for call_id={call_id}: {e}")
             raise
         finally:
             if close_session:
@@ -444,11 +442,11 @@ class ReportGenerator:
             REPORTS_DIR.mkdir(parents=True, exist_ok=True)
             pdf_path = REPORTS_DIR / f"{company.ticker}_{call.quarter}_FY{call.fiscal_year}_Report.pdf"
             pdf_path.write_bytes(pdf_bytes)
-            logger.info(f"✅ Generated PDF report written to: {pdf_path}")
+            logger.info(f"Wrote PDF report: {pdf_path}")
             return pdf_bytes, pdf_path
         except Exception as e:
             session.rollback()
-            logger.error(f"❌ Failed to generate PDF report for call_id={call_id}: {e}")
+            logger.error(f"Failed to generate PDF report for call_id={call_id}: {e}")
             raise
         finally:
             if close_session:
@@ -461,10 +459,10 @@ def generate_all_reports():
     rep_gen = ReportGenerator()
     try:
         calls = session.query(EarningsCall).order_by(EarningsCall.call_id).all()
-        logger.info(f"🚀 Generating Signals & Reports for {len(calls)} calls...")
+        logger.info(f"Generating signals and reports for {len(calls)} calls...")
         for c in calls:
             _, path = rep_gen.generate_report_markdown(c.call_id, session=session)
-        logger.info(f"🎉 Complete! Generated all reports into {REPORTS_DIR}")
+        logger.info(f"Generated all reports in {REPORTS_DIR}")
     finally:
         session.close()
 

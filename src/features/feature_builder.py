@@ -1,15 +1,9 @@
 """
-MarketMind — Stage 2C: Feature Matrix Builder
-==============================================
-Assembles the ML training matrix by joining:
-  • market_labels.parquet (ground-truth labels from yfinance)
-  • sentiment_scores table (FinBERT per role)
-  • evasion_scores table
-  • extracted_metrics table (revenue, margin surprises)
-  • yfinance pre-call momentum + volatility
+MarketMind Feature Matrix Builder
 
-Output: data/processed/features/train_matrix.parquet
-         data/processed/features/train_matrix.csv   (human-readable)
+Assembles the ML training matrix by joining post-earnings market labels,
+speaker-level sentiment, Q&A evasion scores, metric deltas, and pre-call
+momentum/volatility into data/processed/features/train_matrix.parquet.
 """
 
 import sys
@@ -39,8 +33,6 @@ OUT_CSV     = PROJECT_ROOT / "data" / "processed" / "features" / "train_matrix.c
 
 TICKERS = ["NVDA", "AMD", "INTC", "QCOM", "TSM", "ASML", "MRVL"]
 
-
-# ── DB feature extractors ─────────────────────────────────────────────────────
 
 def _get_sentiment_features(session) -> pd.DataFrame:
     """Pivot FinBERT compound scores by speaker role per call."""
@@ -134,8 +126,6 @@ def _get_accountability_features(session) -> pd.DataFrame:
     return agg
 
 
-# ── Pre-call market features from yfinance ────────────────────────────────────
-
 def _get_pre_call_features(call_dates: pd.DataFrame) -> pd.DataFrame:
     """
     For each (ticker, call_date) pull 30 trading days prior and compute:
@@ -190,8 +180,6 @@ def _get_pre_call_features(call_dates: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
-# ── Sentiment QoQ delta ───────────────────────────────────────────────────────
-
 def _add_sentiment_deltas(df: pd.DataFrame) -> pd.DataFrame:
     """Add QoQ delta for CEO sentiment (most predictive role)."""
     df = df.sort_values(["ticker", "call_date"]).copy()
@@ -199,8 +187,6 @@ def _add_sentiment_deltas(df: pd.DataFrame) -> pd.DataFrame:
     df["sent_cfo_delta"] = df.groupby("ticker")["sent_cfo"].diff().fillna(0)
     return df
 
-
-# ── Main ──────────────────────────────────────────────────────────────────────
 
 def build_feature_matrix() -> pd.DataFrame:
     if not LABELS_PATH.exists():
@@ -222,7 +208,6 @@ def build_feature_matrix() -> pd.DataFrame:
 
     pre_df = _get_pre_call_features(labels[["call_id", "ticker", "call_date"]])
 
-    # ── Merge all features onto labels ────────────────────────────────────────
     df = labels.copy()
     for feature_df in [sent_df, evas_df, metr_df, acct_df, pre_df]:
         if not feature_df.empty and "call_id" in feature_df.columns:
@@ -234,14 +219,12 @@ def build_feature_matrix() -> pd.DataFrame:
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     df[numeric_cols] = df[numeric_cols].fillna(0)
 
-    # ── Feature list summary ──────────────────────────────────────────────────
     feature_cols = [c for c in df.columns if c not in
                     ["call_id", "ticker", "quarter", "fiscal_year", "call_date", "label",
                      "return_1d", "bench_return_1d", "return_3d", "bench_return_3d",
                      "abnormal_return_1d", "abnormal_return_3d"]]
     logger.info(f"Features assembled ({len(feature_cols)}): {feature_cols}")
 
-    # ── Save ──────────────────────────────────────────────────────────────────
     OUT_PARQUET.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(OUT_PARQUET, index=False)
     df.to_csv(OUT_CSV, index=False)

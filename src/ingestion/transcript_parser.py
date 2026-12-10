@@ -1,11 +1,9 @@
 """
-MarketMind Transcript Parser & Ingestion Module (Stage 1 & Stage 2)
+MarketMind Transcript Parser & Ingestion Module
 
-- Stage 1 (Input): Ingests official PDF transcripts & matches corresponding audio MP3s
-  across all fiscal years (2023, 2024, 2025, 2026, 2027).
-- Stage 2 (Processing): Text extraction, artifact filtering, speaker diarization/role mapping,
-  section partitioning (Prepared Remarks vs. Q&A), and sub-second audio timestamp binding.
-Persists structured records into PostgreSQL / SQLite database.
+Ingests PDF earnings call transcripts, links local MP3 audio files when present,
+splits Prepared Remarks vs. Q&A, labels speakers, estimates segment timestamps,
+and persists records to SQLite / PostgreSQL.
 """
 
 import os
@@ -279,7 +277,6 @@ class TranscriptParser:
         if not call_date:
             call_date = date(fiscal_year - 1, 5, 20)
 
-        # Match audio URI (Stage 1 requirement)
         audio_file = find_audio_for_call(ticker, quarter, fiscal_year)
 
         return {
@@ -570,10 +567,7 @@ class TranscriptParser:
         return segments
 
     def parse(self, pdf_path: Path | str) -> Dict[str, Any]:
-        """
-        Run Stage 1 (Ingestion) & Stage 2 (Processing) on a single PDF transcript.
-        Extracts metadata, splits sections, segments speakers, and calculates audio timestamps.
-        """
+        """Parse a PDF transcript into metadata, participants, and timestamped speaker segments."""
         pdf_path = Path(pdf_path)
         raw_text = self.extract_raw_text(pdf_path)
         mgmt_text, qa_text, mgmt_idx, qa_idx = self.split_sections(raw_text)
@@ -600,7 +594,7 @@ class TranscriptParser:
 
         all_segments = mgmt_segments + qa_segments
 
-        # Stage 2 Audio-Linked Traceability: Bind exact timestamps
+        # Estimate segment timestamps proportionally from word counts
         call_duration = get_mp3_duration_seconds(metadata.get("audio_path"))
         total_words = sum(len(s["text"].split()) for s in all_segments) or 1
         current_time = 25.0  # start after intro chime
@@ -613,8 +607,8 @@ class TranscriptParser:
             s["end_time"] = round(min(call_duration, current_time), 1)
 
         logger.info(
-            f"✅ [Stage 1 & 2 Complete] {pdf_path.name} -> {metadata['quarter']} FY{metadata['fiscal_year']} "
-            f"({len(all_segments)} segments, Audio: {bool(metadata['audio_path'])}, Duration: {call_duration/60:.1f}m)"
+            f"Parsed {pdf_path.name} -> {metadata['quarter']} FY{metadata['fiscal_year']} "
+            f"({len(all_segments)} segments, audio={bool(metadata['audio_path'])}, duration={call_duration/60:.1f}m)"
         )
 
         return {
@@ -695,14 +689,14 @@ def save_parsed_to_db(parsed_data: Dict[str, Any], session: Optional[Session] = 
 
         session.commit()
         logger.info(
-            f"💾 Saved Call ID {call.call_id} ({meta['ticker']} {meta['quarter']} FY{meta['fiscal_year']}): "
-            f"{len(db_segments)} timestamped segments, Audio: {call.audio_uri}"
+            f"Saved call_id={call.call_id} ({meta['ticker']} {meta['quarter']} FY{meta['fiscal_year']}): "
+            f"{len(db_segments)} segments, audio={call.audio_uri}"
         )
         return company, call, db_segments
 
     except Exception as e:
         session.rollback()
-        logger.error(f"❌ Failed to save transcript to DB: {e}")
+        logger.error(f"Failed to save transcript to DB: {e}")
         raise
     finally:
         if close_session:
@@ -710,14 +704,14 @@ def save_parsed_to_db(parsed_data: Dict[str, Any], session: Optional[Session] = 
 
 
 def ingest_all_transcripts(transcripts_dir: Path | str = None) -> List[Dict[str, Any]]:
-    """Run Stage 1 & 2 across all PDF transcripts in data/raw/transcripts."""
+    """Parse and persist all PDF transcripts under data/raw/transcripts."""
     init_database()
     parser = TranscriptParser()
 
     base_dir = Path(transcripts_dir) if transcripts_dir else (RAW_DATA_DIR / "transcripts")
     pdf_files = sorted(list(base_dir.rglob("*.pdf")))
 
-    logger.info(f"🚀 [Stage 1 & 2 Execution] Found {len(pdf_files)} PDF transcripts in {base_dir}")
+    logger.info(f"Found {len(pdf_files)} PDF transcripts in {base_dir}")
 
     results = []
     session = get_session()
@@ -742,9 +736,7 @@ def ingest_all_transcripts(transcripts_dir: Path | str = None) -> List[Dict[str,
 
 if __name__ == "__main__":
     results = ingest_all_transcripts()
-    print("\n" + "=" * 60)
-    print("  STAGE 1 & STAGE 2 INGESTION & PROCESSING SUMMARY")
-    print("=" * 60)
+    print("\nTranscript Ingestion Summary:")
     for r in results:
-        audio_status = "🎵 Linked" if r['audio_uri'] else "❌ Missing"
-        print(f"  • {r['ticker']} {r['quarter']} FY{r['fiscal_year']} (ID: {r['call_id']}): {r['segments_count']} segments | Audio: {audio_status}")
+        audio_status = "linked" if r["audio_uri"] else "missing"
+        print(f"  - {r['ticker']} {r['quarter']} FY{r['fiscal_year']} (id={r['call_id']}): {r['segments_count']} segments | audio={audio_status}")

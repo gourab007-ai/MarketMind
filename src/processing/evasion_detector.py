@@ -210,14 +210,14 @@ class EvasionDetector:
             avg_evasion = sum(s.evasion_score for s in saved_scores) / len(saved_scores) if saved_scores else 0.0
 
             logger.info(
-                f"✅ Scored {len(saved_scores)} Q&A pairs for Call ID {call_id}: "
-                f"Avg Evasion={avg_evasion:.3f}, Evasive Flagged={evasive_count}."
+                f"Scored {len(saved_scores)} Q&A pairs for call_id={call_id}: "
+                f"avg_evasion={avg_evasion:.3f}, flagged={evasive_count}."
             )
             return saved_scores
 
         except Exception as e:
             session.rollback()
-            logger.error(f"❌ Failed evasion analysis for call_id={call_id}: {e}")
+            logger.error(f"Failed evasion analysis for call_id={call_id}: {e}")
             raise
         finally:
             if close_session:
@@ -230,14 +230,14 @@ def analyze_all_calls():
     detector = EvasionDetector()
     try:
         calls = session.query(EarningsCall).order_by(EarningsCall.call_id).all()
-        logger.info(f"🚀 Running Evasion Detection on {len(calls)} calls...")
+        logger.info(f"Running evasion detection on {len(calls)} calls...")
         total_pairs = 0
         total_evasive = 0
         for c in calls:
             scores = detector.analyze_for_call(c.call_id, session=session)
             total_pairs += len(scores)
             total_evasive += sum(1 for s in scores if s.is_evasive)
-        logger.info(f"🎉 Complete! Analyzed {total_pairs} Q&A pairs ({total_evasive} flagged as evasive).")
+        logger.info(f"Analyzed {total_pairs} Q&A pairs ({total_evasive} flagged as evasive).")
     finally:
         session.close()
 

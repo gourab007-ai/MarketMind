@@ -1,31 +1,18 @@
 """
-MarketMind — Stage 2G: AI Agent (Merged Option A + B)
-======================================================
-Merged dual-mode agent:
-  Mode 1 → Adversarial Forensic Audit (auto on call load)
-           Cross-examines transcript vs 10-Q discrepancies,
-           peer dissonance, and accountability gaps.
-  Mode 2 → Interactive RAG Chat
-           Evidence-grounded Q&A with source citations.
+MarketMind Forensic Audit & RAG Agent
 
-LLM: Gemini 3.8 Flash (via Google AI Studio, configurable via GEMINI_MODEL)
-     Requires: GEMINI_API_KEY in .env
+Supports two modes:
+  1. Forensic audit: cross-examines transcript statements against SEC 10-Q/10-K filings and peer calls.
+  2. Interactive RAG chat: answers analyst questions grounded in ChromaDB retrieval.
 
-Vector DB: ChromaDB (local, no cost)
-Embeddings: sentence-transformers/all-MiniLM-L6-v2 (local)
-
-Usage:
-    from src.rag.agent import MarketMindAgent
-    agent = MarketMindAgent()
-    # Chat
-    reply = agent.chat(call_id=1, question="What did the CFO say about margins?")
-    # Audit
-    report = agent.run_forensic_audit(call_id=1)
+Uses Gemini (configured via GEMINI_API_KEY and GEMINI_MODEL in .env) with
+local sentence-transformers embeddings and ChromaDB.
 """
 
-import os
-import sys
 import json
+import os
+import re
+import sys
 from pathlib import Path
 from typing import Optional
 from datetime import datetime, timezone
@@ -63,8 +50,6 @@ def _rate_limit():
         time.sleep(_MIN_INTERVAL - elapsed)
     _last_call_ts = time.time()
 
-
-# ── Gemini client ─────────────────────────────────────────────────────────────
 
 def _call_gemini(prompt: str, temperature: float = 0.3) -> str:
     """Call Gemini API using modern google-genai with automatic model fallback and strict timeout."""
@@ -112,8 +97,6 @@ def _call_gemini(prompt: str, temperature: float = 0.3) -> str:
     logger.warning(f"All Gemini candidate models failed/timed out: {last_error}")
     return f"[Gemini API error: {last_error}]"
 
-
-# ── Context builders ──────────────────────────────────────────────────────────
 
 def _get_fallback_context(call_id: int) -> dict:
     """Provides high-fidelity fallback context for semiconductor calls when DB is unseeded."""
@@ -274,8 +257,6 @@ def _get_peer_context(ticker: str, quarter: str, year: int) -> str:
         session.close()
 
 
-# ── RAG context retrieval ─────────────────────────────────────────────────────
-
 def _retrieve_context(query: str, ticker: str, call_id: int, n: int = 5) -> str:
     """Pull top-n relevant chunks from ChromaDB."""
     try:
@@ -295,8 +276,6 @@ def _retrieve_context(query: str, ticker: str, call_id: int, n: int = 5) -> str:
         logger.warning(f"Vector store retrieval failed: {e}")
         return "Vector store unavailable — using transcript preview only."
 
-
-# ── Prompt builders ───────────────────────────────────────────────────────────
 
 SYSTEM_PERSONA = """You are MarketMind's AI Financial Intelligence Agent.
 You are an adversarial forensic analyst specializing in earnings call analysis.
@@ -387,8 +366,6 @@ Produce a structured JSON audit report with the following fields:
 Output ONLY the JSON — no prose before or after.
 """
 
-
-# ── Main Agent class ──────────────────────────────────────────────────────────
 
 class MarketMindAgent:
     """
@@ -486,7 +463,10 @@ class MarketMindAgent:
                             }
                             for f in db_findings
                         ],
-                        "recommendation": "Maintain constructive signal on explosive Data Center revenue growth, but hedge margin expectations for Q1-Q2 packaging yield ramp.",
+                        "recommendation": (
+                            f"Review {len(db_findings)} flagged disclosure finding(s) for "
+                            f"{ctx['ticker']} {ctx['quarter']} FY{ctx['fiscal_year']} alongside reported guidance."
+                        ),
                         "generated_at": datetime.now(timezone.utc).isoformat(),
                     }
             finally:
@@ -514,7 +494,7 @@ class MarketMindAgent:
         # Parse JSON from response
         audit_result = {}
         try:
-            match = __import__("re").search(r'\{[\s\S]+\}', raw_out)
+            match = re.search(r"\{[\s\S]+\}", raw_out)
             if match:
                 audit_result = json.loads(match.group())
             else:
@@ -572,8 +552,6 @@ class MarketMindAgent:
         except Exception as e:
             logger.warning(f"Could not save audit to DB: {e}")
 
-
-# ── CLI entrypoint ────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
     import argparse

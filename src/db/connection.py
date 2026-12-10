@@ -51,7 +51,7 @@ def init_database(engine=None):
     if engine is None:
         engine = get_engine()
     Base.metadata.create_all(engine)
-    logger.info("✅ All database tables created successfully.")
+    logger.info("Database tables initialized.")
 
 
 def test_connection(db_url: str = None):
@@ -62,8 +62,8 @@ def test_connection(db_url: str = None):
             result = conn.execute(text("SELECT 1"))
             row = result.fetchone()
             if row and row[0] == 1:
-                logger.info("✅ Database connection successful!")
+                logger.info("Database connection verified.")
                 return True
     except Exception as e:
-        logger.error(f"❌ Database connection failed: {e}")
+        logger.error(f"Database connection failed: {e}")
         return False

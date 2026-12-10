@@ -144,9 +144,6 @@ def render_tone_dynamics(tone_data: dict[str, Any], metrics_data: list[dict[str,
     fig = build_tone_trajectory_figure(segments)
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
-    # =========================================================================
-    # FINANCIAL METRIC & FORWARD GUIDANCE EXTRACTOR
-    # =========================================================================
     st.markdown("---")
     st.markdown('<div class="mm-section-hdr">Extracted Financial Guidance & Reported Metrics (Regex + NER Engine)</div>', unsafe_allow_html=True)
 
@@ -157,7 +154,6 @@ def render_tone_dynamics(tone_data: dict[str, Any], metrics_data: list[dict[str,
     m_rows = []
     for m in metrics_data:
         is_guidance = m.get("is_guidance", False)
-        badge = badge_html("FORWARD GUIDANCE", "warn") if is_guidance else badge_html("REPORTED", "info")
         val = m.get("value", 0.0)
         unit = m.get("unit", "")
         conf = m.get("confidence", 0.90)

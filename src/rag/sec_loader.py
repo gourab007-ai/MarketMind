@@ -1,19 +1,9 @@
 """
-MarketMind — Stage 2E: SEC EDGAR Loader
-========================================
-Fetches 10-Q and 10-K filings from the SEC EDGAR public REST API.
-No API key required. Rate-limited to 10 req/sec per EDGAR fair-use policy.
+MarketMind SEC EDGAR Filing Loader
 
-Output: data/raw/sec_filings/{ticker}/{form_type}_{period}.txt
-
-CIK numbers for tracked companies:
-    NVDA  → 0001045810
-    AMD   → 0000002488
-    INTC  → 0000050863
-    QCOM  → 0000804328
-    TSM   → 0001046179
-    ASML  → 0000937556
-    MRVL  → 0001058057
+Fetches 10-Q and 10-K filings from the SEC EDGAR public API (rate-limited to
+comply with EDGAR fair-use guidelines) and writes extracted text under
+data/raw/sec_filings/{ticker}/.
 """
 
 import sys

@@ -282,12 +282,12 @@ class FinancialMetricExtractor:
                         saved_metrics.append(metric_obj)
 
             session.commit()
-            logger.info(f"✅ Extracted {len(saved_metrics)} metrics for Call ID {call_id} ({call_period}).")
+            logger.info(f"Extracted {len(saved_metrics)} metrics for call_id={call_id} ({call_period}).")
             return saved_metrics
 
         except Exception as e:
             session.rollback()
-            logger.error(f"❌ Failed metric extraction for call_id={call_id}: {e}")
+            logger.error(f"Failed metric extraction for call_id={call_id}: {e}")
             raise
         finally:
             if close_session:
@@ -300,12 +300,12 @@ def extract_all_calls():
     extractor = FinancialMetricExtractor()
     try:
         calls = session.query(EarningsCall).order_by(EarningsCall.call_id).all()
-        logger.info(f"🚀 Running Financial Metric Extraction on {len(calls)} calls...")
+        logger.info(f"Running financial metric extraction on {len(calls)} calls...")
         total_extracted = 0
         for c in calls:
             metrics = extractor.extract_for_call(c.call_id, session=session)
             total_extracted += len(metrics)
-        logger.info(f"🎉 Complete! Extracted a total of {total_extracted} metrics.")
+        logger.info(f"Extracted {total_extracted} total metrics.")
     finally:
         session.close()
 

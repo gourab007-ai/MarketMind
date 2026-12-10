@@ -9,8 +9,18 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.styles import TOKENS, badge_html
+from dashboard.styles import TOKENS
 from dashboard.utils.mock_data import MOCK_CALLS
+
+DEFAULT_PEER_EVASION_RATES = {
+    "NVDA": 0.22,
+    "AMD": 0.35,
+    "INTC": 0.65,
+    "TSM": 0.18,
+    "ASML": 0.30,
+    "MRVL": 0.28,
+    "QCOM": 0.40,
+}
 
 
 def build_peer_return_figure(calls: list[dict[str, Any]]) -> go.Figure:
@@ -64,9 +74,7 @@ def build_evasion_vs_return_figure(calls: list[dict[str, Any]]) -> go.Figure:
     tickers = [c.get("ticker", "UNKNOWN") for c in calls]
     returns = [float(c.get("expected_return") or 0.0) for c in calls]
 
-    # Pre-calculated realistic evasion rates for the peer group
-    evasion_map = {"NVDA": 0.22, "AMD": 0.35, "INTC": 0.65, "TSM": 0.18, "ASML": 0.30, "MRVL": 0.28, "QCOM": 0.40}
-    evasions = [evasion_map.get(t, 0.30) * 100 for t in tickers]
+    evasions = [float(c.get("evasion_rate", DEFAULT_PEER_EVASION_RATES.get(c.get("ticker", ""), 0.30))) * 100 for c in calls]
 
     fig = go.Figure(
         go.Scatter(
@@ -137,11 +145,10 @@ def render_peer_comparison(all_calls: list[dict[str, Any]]) -> None:
     # Sector Ranking Table
     st.markdown('<div class="mm-section-hdr" style="margin-top:10px;">Semiconductor Sector Forensic Summary</div>', unsafe_allow_html=True)
 
-    evasion_map = {"NVDA": 0.22, "AMD": 0.35, "INTC": 0.65, "TSM": 0.18, "ASML": 0.30, "MRVL": 0.28, "QCOM": 0.40}
     rows = []
     for c in sorted(peer_list, key=lambda x: float(x.get("expected_return") or 0.0), reverse=True):
         ticker = c.get("ticker", "")
-        ev_rate = evasion_map.get(ticker, 0.30)
+        ev_rate = float(c.get("evasion_rate", DEFAULT_PEER_EVASION_RATES.get(ticker, 0.30)))
         exp_ret = float(c.get("expected_return") or 0.0)
         conf = float(c.get("confidence") or 0.70)
         rows.append({

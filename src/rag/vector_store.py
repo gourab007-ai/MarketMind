@@ -1,20 +1,8 @@
 """
-MarketMind — Stage 2F: ChromaDB Vector Store
-=============================================
-Embeds transcript segments + SEC filing chunks into ChromaDB using
-the sentence-transformers all-MiniLM-L6-v2 model (free, local).
+MarketMind ChromaDB Vector Store
 
-Collection schema:
-    id:       "{source}_{call_id or ticker}_{chunk_idx}"
-    document: raw text chunk
-    metadata: {ticker, quarter, year, doc_type, speaker_role, call_id}
-
-Persist path: data/vector_store/chromadb/
-
-Usage:
-    python -m src.rag.vector_store            # build from scratch
-    from src.rag.vector_store import query_similar
-    results = query_similar("gross margin guidance", n=5, ticker="NVDA")
+Embeds transcript segments and SEC filing chunks into ChromaDB using
+sentence-transformers (all-MiniLM-L6-v2). Persists to data/vector_store/chromadb/.
 """
 
 import sys
@@ -36,8 +24,6 @@ CHUNK_SIZE   = 512      # characters
 CHUNK_OVERLAP= 64       # characters
 
 
-# ── Chunking helper ──────────────────────────────────────────────────────────
-
 def _chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     """Split text into overlapping character-based chunks."""
     chunks = []
@@ -50,8 +36,6 @@ def _chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP)
         start += size - overlap
     return chunks
 
-
-# ── ChromaDB client singleton ────────────────────────────────────────────────
 
 _chroma_client = None
 _collection    = None
@@ -99,8 +83,6 @@ def _get_embedder():
                 return np.zeros((len(texts), 384))
         return DummyEmbedder()
 
-
-# ── Index builders ───────────────────────────────────────────────────────────
 
 def index_transcripts(batch_size: int = 64):
     """Embed all transcript segments from the DB into ChromaDB."""
@@ -225,8 +207,6 @@ def _upsert_batch(collection, embedder, docs, ids, metas):
     collection.upsert(documents=docs, embeddings=embeddings, ids=ids, metadatas=metas)
     logger.debug(f"Upserted {len(docs)} chunks")
 
-
-# ── Query interface ───────────────────────────────────────────────────────────
 
 def query_similar(
     query: str,

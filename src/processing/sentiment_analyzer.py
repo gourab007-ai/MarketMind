@@ -65,11 +65,10 @@ class SentimentAnalyzer:
             self.model = BertForSequenceClassification.from_pretrained(model_name)
             self.pipe = pipeline("text-classification", model=self.model, tokenizer=self.tokenizer, top_k=None)
             self.use_transformer = True
-            logger.info("✅ FinBERT model loaded successfully.")
+            logger.info("FinBERT model loaded.")
         except Exception as e:
             logger.warning(
-                f"⚠️ FinBERT/PyTorch not initialized ({e}). "
-                "Using Loughran-McDonald Financial Lexicon fallback engine."
+                f"FinBERT/PyTorch unavailable ({e}); falling back to Loughran-McDonald lexicon."
             )
             self.use_transformer = False
 
@@ -174,12 +173,12 @@ class SentimentAnalyzer:
                 saved_scores.append(sent_obj)
 
             session.commit()
-            logger.info(f"✅ Analyzed sentiment for {len(saved_scores)} segments in Call ID {call_id}.")
+            logger.info(f"Analyzed sentiment for {len(saved_scores)} segments in call_id={call_id}.")
             return saved_scores
 
         except Exception as e:
             session.rollback()
-            logger.error(f"❌ Failed sentiment analysis for call_id={call_id}: {e}")
+            logger.error(f"Failed sentiment analysis for call_id={call_id}: {e}")
             raise
         finally:
             if close_session:
@@ -228,7 +227,7 @@ def analyze_all_calls():
     analyzer = SentimentAnalyzer()
     try:
         calls = session.query(EarningsCall).order_by(EarningsCall.call_id).all()
-        logger.info(f"🚀 Running Sentiment Analysis on {len(calls)} calls...")
+        logger.info(f"Running sentiment analysis on {len(calls)} calls...")
         total_scored = 0
         for c in calls:
             scores = analyzer.analyze_for_call(c.call_id, session=session)
@@ -238,7 +237,7 @@ def analyze_all_calls():
                 f"  Call {c.call_id} ({c.quarter} FY{c.fiscal_year}): "
                 f"Overall Compound={agg['overall_sentiment']}, Roles={agg['roles']}"
             )
-        logger.info(f"🎉 Complete! Scored {total_scored} segments across all calls.")
+        logger.info(f"Scored {total_scored} segments across all calls.")
     finally:
         session.close()
 

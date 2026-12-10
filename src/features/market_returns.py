@@ -1,18 +1,9 @@
 """
-MarketMind — Stage 2B: Market Return Labels
-============================================
-Pulls post-earnings stock returns via yfinance for all 7 tracked tickers
-and the SMH ETF as the sector benchmark.
+MarketMind Market Return Label Builder
 
-Sector-adjusted abnormal return:
-    AR = R_stock - R_SMH
-
-Label thresholds:
-    AR > +1.5%  → POSITIVE
-    AR < -1.5%  → NEGATIVE
-    else        → NEUTRAL
-
-Output: data/processed/features/market_labels.parquet
+Fetches post-earnings stock returns via yfinance for the tracked semiconductor
+tickers against the SMH ETF benchmark, computes 1-day and 3-day abnormal
+returns, and saves labels to data/processed/features/market_labels.parquet.
 """
 
 import sys
@@ -33,7 +24,6 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.db.connection import get_session
 from src.db.models import Company, EarningsCall
 
-# ── Constants ────────────────────────────────────────────────────────────────
 TICKERS        = ["NVDA", "AMD", "INTC", "QCOM", "TSM", "ASML", "MRVL"]
 BENCHMARK      = "SMH"          # VanEck Semiconductor ETF
 THRESHOLD_POS  = 0.015          # +1.5%
@@ -41,8 +31,6 @@ THRESHOLD_NEG  = -0.015         # -1.5%
 WINDOWS        = [1, 3]         # post-earnings trading days
 OUT_PATH       = PROJECT_ROOT / "data" / "processed" / "features" / "market_labels.parquet"
 
-
-# ── Price helpers ─────────────────────────────────────────────────────────────
 
 def _next_trading_days(ref_date: date, n: int) -> list[date]:
     """Return n calendar days after ref_date (simple; yfinance handles non-trading-day gaps)."""
@@ -70,8 +58,6 @@ def _get_return(ticker: str, call_date: date, window: int, prices: pd.DataFrame)
         return None
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
-
 def build_market_labels() -> pd.DataFrame:
     """
     Query every earnings call from the DB, fetch prices, compute returns,
@@ -94,7 +80,6 @@ def build_market_labels() -> pd.DataFrame:
 
     logger.info(f"Found {len(rows)} earnings calls to label.")
 
-    # ── Determine date range for bulk price download ──────────────────────────
     call_records = [(ec, co) for ec, co in rows]
     all_dates    = [ec.call_date for ec, co in call_records]
 
@@ -119,7 +104,6 @@ def build_market_labels() -> pd.DataFrame:
     else:
         prices = prices_raw[["Close"]].rename(columns={"Close": BENCHMARK})
 
-    # ── Build label rows ──────────────────────────────────────────────────────
     records = []
     for ec, co in call_records:
         ticker    = co.ticker

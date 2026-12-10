@@ -1,12 +1,8 @@
 """
-MarketMind — Stage 2D (cont.): SHAP Explainability
-====================================================
-Generates SHAP values for a trained LightGBM model.
+MarketMind SHAP Explainability Utilities
 
-Usage:
-    from src.models.explainer import explain_prediction
-    shap_vals = explain_prediction(feature_vector_dict)
-    # returns sorted list of {"feature": str, "shap_value": float}
+Loads the trained LightGBM classifier and computes TreeExplainer SHAP feature
+attributions for single-call and batch predictions.
 """
 
 import json

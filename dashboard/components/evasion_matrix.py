@@ -149,9 +149,6 @@ def render_evasion_matrix(
                     else:
                         st.info(f"Audio Timestamp [{ts_label}] — {active_clip[2]}: \"{active_clip[3]}...\" (Place local MP3 in data/raw/MP3 RECORDINGS/ to enable inline waveform playback.)")
 
-    # =========================================================================
-    # FORENSIC AUDIT DISCREPANCY FINDINGS
-    # =========================================================================
     st.markdown("---")
     st.markdown('<div class="mm-section-hdr">Adversarial Forensic Audit (Discrepancies vs SEC 10-Q Filings)</div>', unsafe_allow_html=True)
 
@@ -215,9 +212,6 @@ def render_evasion_matrix(
             unsafe_allow_html=True,
         )
 
-    # =========================================================================
-    # DUE DILIGENCE: "WHAT THEY DIDN'T ASK" COUNTER-QUESTIONS
-    # =========================================================================
     dd_questions = (due_diligence_data or {}).get("questions", [])
     if dd_questions:
         st.markdown("---")

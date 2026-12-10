@@ -45,7 +45,6 @@ def load_call_bundle(call_id: int):
     )
 
 def main():
-    # 1. Page Configuration
     st.set_page_config(
         page_title="MarketMind | Semiconductor Earnings & Signal Terminal",
         page_icon="📡",
@@ -53,15 +52,9 @@ def main():
         initial_sidebar_state="expanded",
     )
 
-    # 2. Inject Fintech Dark Theme CSS
     inject_design_system_css()
-
-    # 3. Initialize API Client
     client = get_client()
 
-    # =========================================================================
-    # SIDEBAR CONTROLS
-    # =========================================================================
     with st.sidebar:
         # Brand Header
         st.markdown(
@@ -167,11 +160,6 @@ def main():
             unsafe_allow_html=True,
         )
 
-    # =========================================================================
-    # MAIN WORKSPACE
-    # =========================================================================
-
-    # Fetch Data for selected call
     signal_data, evasion_data, tone_data, audit_data, metrics_data, due_diligence_data = load_call_bundle(selected_call_id)
     backtest_data = client.get_backtest()
     audio_bytes = client.get_audio_bytes(selected_call_id)

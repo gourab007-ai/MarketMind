@@ -5,12 +5,29 @@ and an interactive What-If sensitivity simulator.
 """
 
 from __future__ import annotations
+import json
+from pathlib import Path
 from typing import Any
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard.styles import TOKENS, badge_html
+
+
+def _get_oos_metrics_label() -> str:
+    """Load 2026 holdout accuracy and Macro F1 from model_metrics.json."""
+    metrics_path = Path(__file__).resolve().parent.parent.parent / "models" / "model_metrics.json"
+    try:
+        if metrics_path.exists():
+            data = json.loads(metrics_path.read_text(encoding="utf-8"))
+            test_m = data.get("test", {})
+            acc = float(test_m.get("accuracy", 0.5294)) * 100
+            f1 = float(test_m.get("f1_macro", 0.4917))
+            return f"Walk-Forward LightGBM (2026 Holdout: Accuracy {acc:.1f}% | Macro F1 {f1:.2f})"
+    except Exception:
+        pass
+    return "Walk-Forward LightGBM (2026 Holdout: Accuracy 52.9% | Macro F1 0.49)"
 
 
 def build_shap_waterfall_figure(shap_data: dict[str, Any], base_value: float = 0.0) -> go.Figure:
@@ -100,7 +117,7 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
                 {exp_return:+.2f}% <span style="font-size:12px; font-weight:500; color:{TOKENS['text_muted']};">vs SMH Benchmark</span>
               </div>
               <div style="font-size:11.5px; color:{TOKENS['text_secondary']}; margin-bottom:16px;">
-                Walk-Forward LightGBM Model (Macro F1: 0.609 | Accuracy: 58.8%)
+                {_get_oos_metrics_label()}
               </div>
               <div style="margin-top:14px;">
                 <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:3px;">
@@ -146,7 +163,6 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
             val = s.get("value", 0.0)
             shap_v = s.get("shap_value", 0.0)
             direction = "Bullish" if shap_v > 0 else "Bearish"
-            badge = badge_html(f"{direction} ({shap_v:+.3f})", "bull" if shap_v > 0 else "bear")
             rows.append({
                 "Feature": s.get("feature", "unknown"),
                 "Observed Value": f"{val:.2f}" if isinstance(val, (int, float)) else str(val),
@@ -161,9 +177,6 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
             hide_index=True,
         )
 
-    # =========================================================================
-    # INTERACTIVE WHAT-IF SENSITIVITY SIMULATOR (SANDBOX)
-    # =========================================================================
     st.markdown("---")
     st.markdown('<div class="mm-section-hdr">Interactive Feature Sensitivity Simulator (What-If Sandbox)</div>', unsafe_allow_html=True)
     st.caption("Adjust key financial, sentiment, and evasion variables to observe real-time recalculation of model attributions.")

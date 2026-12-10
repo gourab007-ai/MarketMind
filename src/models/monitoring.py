@@ -1,14 +1,13 @@
 """
-MarketMind — Stage 4: Feature & Prediction Drift Monitoring
-===========================================================
-Calculates Population Stability Index (PSI) and Kolmogorov-Smirnov (KS)
-tests to detect data drift and prediction distribution shifts between
-baseline training data and serving/evaluation data.
+MarketMind Feature & Prediction Drift Monitoring
 
-Industry Standards Enforced:
-    PSI < 0.10: Stable (no significant shift)
-    0.10 <= PSI < 0.25: Moderate Drift (warning, monitor closely)
-    PSI >= 0.25: Critical Drift (retraining recommended)
+Computes Population Stability Index (PSI) and Kolmogorov-Smirnov (KS) tests
+to measure feature and prediction drift between training and evaluation windows.
+
+Thresholds:
+    PSI < 0.10: stable
+    0.10 <= PSI < 0.25: moderate drift
+    PSI >= 0.25: critical drift
 """
 
 from datetime import datetime, timezone

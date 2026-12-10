@@ -1,17 +1,8 @@
 """
-MarketMind — Stage 2D: LightGBM Classifier + Walk-Forward Validation
-=====================================================================
-Trains a 3-class LightGBM model to predict post-earnings direction.
+MarketMind LightGBM Classifier & Walk-Forward Trainer
 
-Walk-forward temporal split (strict, no look-ahead):
-    Train  → 2023 + 2024 calls
-    Val    → 2025 calls
-    Test   → 2026 calls
-
-Output:
-    models/lightgbm_marketmind_v1.pkl
-    models/feature_columns.json
-    models/model_metrics.json
+Trains a 3-class LightGBM classifier with temporal walk-forward splits
+and saves model artifacts + evaluation metrics under models/.
 """
 
 import json
@@ -187,8 +178,7 @@ def evaluate(model, X, y, mask, split_name: str) -> dict:
                                    zero_division=0)
     cm     = confusion_matrix(y_s, preds).tolist()
 
-    logger.info(f"\n── {split_name} Results ──────────────────────────")
-    logger.info(f"Accuracy : {acc:.3f}  |  F1 (macro): {f1:.3f}")
+    logger.info(f"\n[{split_name}] Accuracy={acc:.3f} | F1(macro)={f1:.3f}")
     logger.info(f"Confusion matrix:\n{cm}")
     logger.info(f"\n{report}")
 
