@@ -476,9 +476,9 @@ class MarketMindClient:
             return get_mock_drift_data()
 
     def retrain_model(self, train_years: list[int] = None) -> dict[str, Any]:
-        """Trigger walk-forward retraining on expanded historical window."""
+        """Trigger strict chronological retraining via API or local trainer."""
         if train_years is None:
-            train_years = [2023, 2024, 2025]
+            train_years = [2023, 2024]
         try:
             resp = requests.post(
                 f"{self.base_url}/api/monitoring/retrain",
@@ -496,19 +496,19 @@ class MarketMindClient:
             from src.models.trainer import run_training
             from src.models.monitoring import DriftMonitor
 
-            cur_years = [2026] if 2025 in train_years else [2025, 2026]
-            val_years = [2025] if 2025 not in train_years else [2024]
-            run_name = f"walk_forward_expanding_{'_'.join(map(str, train_years))}"
+            val_years = [2025]
+            test_years = [2026]
+            run_name = f"strict_chronological_{'_'.join(map(str, train_years))}"
 
             _, _, metrics = run_training(
                 train_years=train_years,
                 val_years=val_years,
-                test_years=cur_years,
+                test_years=test_years,
                 run_name=run_name,
             )
 
             monitor = DriftMonitor()
-            drift_report = monitor.run_drift_analysis(ref_years=train_years, cur_years=cur_years)
+            drift_report = monitor.run_drift_analysis(ref_years=train_years, cur_years=test_years)
             monitor.save_reports(drift_report)
             monitor.log_to_mlflow(drift_report)
 

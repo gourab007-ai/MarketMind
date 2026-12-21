@@ -1,20 +1,21 @@
 """
-MarketMind - Database Connection Test Script
-
-Run this script to verify your PostgreSQL connection is working.
+MarketMind - Database Connection & Schema Verification Script
 
 Usage:
-    python test_db_connection.py
+    python scripts/verify_db.py
 
-If you don't have PostgreSQL set up yet, this script will also test
-with SQLite as a fallback to verify the schema works.
+Tests SQLAlchemy schema creation using an in-memory SQLite database first,
+and optionally tests the configured DATABASE_URL when a .env file is present.
 """
 
-import sys
 import os
+import sys
+from pathlib import Path
 
-# Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Add project root to sys.path so `src.*` imports resolve cleanly
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 
 def test_sqlite_fallback():
