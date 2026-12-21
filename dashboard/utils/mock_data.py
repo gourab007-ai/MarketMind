@@ -318,29 +318,19 @@ def get_mock_metrics_data(call_id: int) -> list[dict[str, Any]]:
 
 
 def get_mock_drift_data() -> dict[str, Any]:
-    """Returns fallback feature and prediction drift metrics."""
+    """Returns illustrative demo feature and prediction drift telemetry."""
     return {
-        "timestamp": "2026-11-23T10:19:16.778027+00:00",
-        "overall_status": "CRITICAL",
-        "reference_split": "Years [2023, 2024] (N=47)",
-        "current_split": "Years [2025, 2026] (N=40)",
-        "reference_sample_count": 47,
-        "current_sample_count": 40,
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "overall_status": "WARNING",
+        "reference_split": "Baseline Window (Demo)",
+        "current_split": "Evaluation Window (Demo)",
+        "reference_sample_count": 40,
+        "current_sample_count": 20,
         "total_features_evaluated": 13,
-        "critical_features_count": 5,
-        "warning_features_count": 3,
-        "critical_features": [
-            "sent_ceo_delta",
-            "evasive_count",
-            "revenue_qoq_pct",
-            "momentum_30d",
-            "volatility_30d",
-        ],
-        "warning_features": [
-            "sent_ceo",
-            "sent_cfo",
-            "sent_analyst",
-        ],
+        "critical_features_count": 1,
+        "warning_features_count": 2,
+        "critical_features": ["volatility_30d"],
+        "warning_features": ["momentum_30d", "sent_cfo"],
         "feature_metrics": {
             "volatility_30d": {"psi": 0.421, "ks_statistic": 0.381, "ks_pvalue": 0.0012, "drift_level": "CRITICAL", "ref_mean": 0.284, "ref_std": 0.082, "cur_mean": 0.412, "cur_std": 0.115, "delta_mean": 0.128},
             "momentum_30d": {"psi": 0.345, "ks_statistic": 0.312, "ks_pvalue": 0.0084, "drift_level": "CRITICAL", "ref_mean": 0.045, "ref_std": 0.121, "cur_mean": 0.138, "cur_std": 0.162, "delta_mean": 0.093},
@@ -370,14 +360,14 @@ def get_mock_drift_data() -> dict[str, Any]:
 
 
 def get_mock_retrained_drift_data() -> dict[str, Any]:
-    """Returns post-retraining metrics on 2023-2025 window showing restored stability."""
+    """Returns illustrative post-retraining demo drift telemetry."""
     return {
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "overall_status": "HEALTHY",
-        "reference_split": "Years [2023, 2024, 2025] (N=87)",
-        "current_split": "Years [2026] (N=16)",
-        "reference_sample_count": 87,
-        "current_sample_count": 16,
+        "reference_split": "Refreshed Baseline (Demo)",
+        "current_split": "Evaluation Window (Demo)",
+        "reference_sample_count": 40,
+        "current_sample_count": 20,
         "total_features_evaluated": 13,
         "critical_features_count": 0,
         "warning_features_count": 1,
@@ -448,22 +438,28 @@ def get_mock_due_diligence_questions(call_id: int, ticker: str = "NVDA") -> list
 
 
 def get_mock_backtest_data() -> dict[str, Any]:
-    """Returns fallback quantitative strategy backtest summary."""
+    """Returns illustrative demo event-study backtest summary (gross, sample events only)."""
     return {
         "horizon": "1d",
-        "total_calls": 95,
-        "total_trades": 64,
-        "long_trades": 34,
-        "short_trades": 30,
-        "win_rate": 0.6562,
-        "avg_trade_return_pct": 2.41,
-        "cumulative_return_pct": 148.6,
-        "benchmark_cumulative_return_pct": 62.4,
-        "sharpe_ratio": 1.84,
-        "max_drawdown_pct": -11.8,
+        "returns_basis": "gross",
+        "mode": "demo_illustrative",
+        "total_calls": 8,
+        "total_trades": 6,
+        "long_trades": 3,
+        "short_trades": 3,
+        "win_rate": 0.5,
+        "avg_trade_return_pct": 1.12,
+        "cumulative_return_pct": 6.4,
+        "benchmark_cumulative_return_pct": -4.2,
+        "excess_return_pct": 10.6,
+        "sharpe_ratio": 0.55,
+        "max_drawdown_pct": -9.4,
         "equity_curve": [
-            {"call_date": "2023-05-24", "ticker": "NVDA", "quarter": "Q1 FY2024", "signal": "POSITIVE", "confidence": 0.82, "trade_return_pct": 14.2, "benchmark_return_pct": 4.5, "equity_index": 114.2, "benchmark_index": 104.5},
-            {"call_date": "2024-02-21", "ticker": "NVDA", "quarter": "Q4 FY2024", "signal": "POSITIVE", "confidence": 0.85, "trade_return_pct": 11.8, "benchmark_return_pct": 3.2, "equity_index": 127.7, "benchmark_index": 107.8},
-            {"call_date": "2024-08-01", "ticker": "INTC", "quarter": "Q2 FY2024", "signal": "NEGATIVE", "confidence": 0.81, "trade_return_pct": 16.4, "benchmark_return_pct": -2.1, "equity_index": 148.6, "benchmark_index": 105.6},
+            {"call_date": "2026-01-15", "ticker": "TSM", "quarter": "Q4 FY2025", "signal": "POSITIVE", "confidence": 0.72, "trade_return_pct": 2.4, "benchmark_return_pct": 1.2, "equity_index": 102.4, "benchmark_index": 101.2},
+            {"call_date": "2026-02-04", "ticker": "QCOM", "quarter": "Q1 FY2026", "signal": "POSITIVE", "confidence": 0.58, "trade_return_pct": -5.1, "benchmark_return_pct": -0.6, "equity_index": 97.2, "benchmark_index": 100.6},
+            {"call_date": "2026-02-25", "ticker": "NVDA", "quarter": "Q4 FY2026", "signal": "NEGATIVE", "confidence": 0.79, "trade_return_pct": 3.2, "benchmark_return_pct": -2.4, "equity_index": 100.3, "benchmark_index": 98.2},
+            {"call_date": "2026-04-15", "ticker": "ASML", "quarter": "Q1 FY2026", "signal": "NEGATIVE", "confidence": 0.68, "trade_return_pct": 2.8, "benchmark_return_pct": 0.3, "equity_index": 103.1, "benchmark_index": 98.5},
+            {"call_date": "2026-07-23", "ticker": "INTC", "quarter": "Q2 FY2026", "signal": "NEGATIVE", "confidence": 0.74, "trade_return_pct": 4.9, "benchmark_return_pct": -2.7, "equity_index": 108.2, "benchmark_index": 95.8},
+            {"call_date": "2026-08-04", "ticker": "AMD", "quarter": "Q2 FY2026", "signal": "POSITIVE", "confidence": 0.61, "trade_return_pct": -1.7, "benchmark_return_pct": 0.0, "equity_index": 106.4, "benchmark_index": 95.8},
         ],
     }

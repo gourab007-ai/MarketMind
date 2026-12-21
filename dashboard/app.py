@@ -130,20 +130,20 @@ def main():
             f"""
             <div style="font-size:11.5px; line-height:1.7; color:{TOKENS['text_secondary']};">
               <div style="display:flex; justify-content:space-between;">
-                <span>Total Calls Analyzed</span>
-                <span class="mono" style="color:{TOKENS['text_primary']}; font-weight:700;">95 Calls</span>
+                <span>Coverage Universe</span>
+                <span class="mono" style="color:{TOKENS['text_primary']}; font-weight:700;">7 Semi Leaders</span>
               </div>
               <div style="display:flex; justify-content:space-between;">
-                <span>RAG Vector Chunks</span>
-                <span class="mono" style="color:{TOKENS['text_primary']}; font-weight:700;">65,301 Chunks</span>
+                <span>RAG Vector Store</span>
+                <span class="mono" style="color:{TOKENS['text_primary']}; font-weight:700;">ChromaDB + MiniLM</span>
               </div>
               <div style="display:flex; justify-content:space-between;">
                 <span>Feature Vector</span>
                 <span class="mono" style="color:{TOKENS['text_primary']}; font-weight:700;">13 Features</span>
               </div>
               <div style="display:flex; justify-content:space-between;">
-                <span>Benchmark</span>
-                <span class="mono" style="color:{TOKENS['accent_primary']}; font-weight:700;">VanEck SMH</span>
+                <span>Target Benchmark</span>
+                <span class="mono" style="color:{TOKENS['accent_primary']}; font-weight:700;">VanEck SMH (T+1)</span>
               </div>
             </div>
             """,
@@ -198,7 +198,7 @@ def main():
               {badge_html(f"{curr_call.get('quarter')} FY{curr_call.get('fiscal_year')}", "info")}
             </div>
             <div style="font-size:12px; color:{TOKENS['text_secondary']}; margin-top:2px;">
-              Earnings Call Date: <b>{curr_call.get('call_date')}</b> • Sector: <b>Semiconductors</b> • Target Horizon: <b>T+30 Days Alpha</b>
+              Earnings Call Date: <b>{curr_call.get('call_date')}</b> • Sector: <b>Semiconductors</b> • Target Horizon: <b>T+1 Trading-Day Abnormal Return</b>
             </div>
           </div>
           <div>

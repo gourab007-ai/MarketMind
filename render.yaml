@@ -20,3 +20,5 @@ services:
         value: "False"
       - key: GEMINI_API_KEY
         sync: false
+      - key: MODEL_URL
+        sync: false

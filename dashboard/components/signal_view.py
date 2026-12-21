@@ -15,20 +15,9 @@ import streamlit as st
 from dashboard.styles import TOKENS, badge_html
 
 
-def _get_oos_metrics_label() -> str:
-    """Load 2026 holdout accuracy and Macro F1 from model_metrics.json."""
-    root = Path(__file__).resolve().parent.parent.parent
-    for metrics_path in (root / "reports" / "model_metrics.json", root / "models" / "model_metrics.json"):
-        try:
-            if metrics_path.exists():
-                data = json.loads(metrics_path.read_text(encoding="utf-8"))
-                test_m = data.get("test", {})
-                acc = float(test_m.get("accuracy", 0.0)) * 100
-                f1 = float(test_m.get("f1_macro", 0.0))
-                return f"Strict Walk-Forward LightGBM (2026 Holdout: Accuracy {acc:.1f}% | Macro F1 {f1:.2f})"
-        except Exception:
-            pass
-    return "Strict Walk-Forward LightGBM (2026 Holdout)"
+def _get_model_subtitle() -> str:
+    """Return concise classifier label for the signal overview card."""
+    return "Strict Chronological LightGBM Classifier (T+1 Abnormal Return vs. SMH)"
 
 
 def build_shap_waterfall_figure(shap_data: dict[str, Any], base_value: float = 0.0) -> go.Figure:
@@ -119,7 +108,7 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
                 {exp_return:+.2f}% <span style="font-size:12px; font-weight:500; color:{TOKENS['text_muted']};">vs SMH Benchmark</span>
               </div>
               <div style="font-size:11.5px; color:{TOKENS['text_secondary']}; margin-bottom:16px;">
-                {_get_oos_metrics_label()}
+                {_get_model_subtitle()}
               </div>
               <div style="margin-top:14px;">
                 <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:3px;">
@@ -201,33 +190,62 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
         sim_evasion = st.slider("Q&A Evasion Mean", min_value=0.0, max_value=1.0, value=0.25, step=0.05)
         sim_discrepancies = st.slider("10-Q Discrepancy Count", min_value=0, max_value=5, value=0, step=1)
 
-    # Simplified simulated return projection based on weights
-    simulated_score = (
-        (sim_rev * 0.12)
-        + (sim_margin * 0.45)
-        + (sim_ceo * 1.8)
-        + (sim_tone_delta * 1.2)
-        - (sim_evasion * 3.5)
-        - (sim_discrepancies * 1.2)
-    )
+    # Run live LightGBM + TreeExplainer inference when local/MODEL_URL artifact is available;
+    # otherwise fall back cleanly to an illustrative demo projection on Streamlit Cloud.
+    live_sim_res = None
+    try:
+        from src.models.explainer import is_model_available, predict_with_shap
 
-    if simulated_score > 1.5:
-        sim_label = "BULLISH"
-        sim_tone = "bull"
-    elif simulated_score < -1.5:
-        sim_label = "BEARISH"
-        sim_tone = "bear"
+        if is_model_available():
+            live_sim_res = predict_with_shap({
+                "sent_ceo": sim_ceo,
+                "sent_cfo": max(-1.0, min(1.0, sim_ceo - sim_tone_delta)),
+                "sent_analyst": 0.10,
+                "sent_ceo_delta": sim_tone_delta * 0.5,
+                "sent_cfo_delta": 0.0,
+                "evasion_mean": sim_evasion,
+                "evasion_max": min(1.0, sim_evasion + 0.15),
+                "evasive_count": 1.0 if sim_evasion >= 0.50 else 0.0,
+                "revenue_qoq_pct": sim_rev,
+                "margin_qoq_pp": sim_margin,
+                "discrepancy_count": float(sim_discrepancies),
+                "momentum_30d": 5.0,
+                "volatility_30d": 38.0,
+            })
+    except Exception:
+        live_sim_res = None
+
+    if live_sim_res:
+        sim_label = str(live_sim_res["predicted_label"]).upper()
+        sim_conf = float(live_sim_res["confidence"]) * 100.0
+        sim_tone = "bull" if sim_label == "POSITIVE" else ("bear" if sim_label == "NEGATIVE" else "warn")
+        sim_headline = f"{sim_conf:.1f}% Model Confidence"
+        sim_sub = "Live LightGBM Inference (TreeExplainer Active)"
     else:
-        sim_label = "NEUTRAL"
-        sim_tone = "warn"
+        simulated_score = (
+            (sim_rev * 0.12)
+            + (sim_margin * 0.45)
+            + (sim_ceo * 1.8)
+            + (sim_tone_delta * 1.2)
+            - (sim_evasion * 3.5)
+            - (sim_discrepancies * 1.2)
+        )
+        if simulated_score > 1.5:
+            sim_label, sim_tone = "POSITIVE", "bull"
+        elif simulated_score < -1.5:
+            sim_label, sim_tone = "NEGATIVE", "bear"
+        else:
+            sim_label, sim_tone = "NEUTRAL", "warn"
+        sim_headline = f"{simulated_score:+.2f}% Illustrative Score"
+        sim_sub = "Interactive Demo Heuristic (configure local model or MODEL_URL for live LightGBM)"
 
     st.markdown(
         f"""
         <div class="mm-card-elevated" style="display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <div style="font-size:11px; text-transform:uppercase; color:{TOKENS['text_secondary']};">Simulated Return Trajectory</div>
+            <div style="font-size:11px; text-transform:uppercase; color:{TOKENS['text_secondary']};">{sim_sub}</div>
             <div class="mono" style="font-size:22px; font-weight:700; color:{TOKENS['accent_primary']};">
-              {simulated_score:+.2f}% Expected Return
+              {sim_headline}
             </div>
           </div>
           <div>

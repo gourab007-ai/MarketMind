@@ -17,8 +17,10 @@ Note on Feature Importance Definitions:
 """
 
 import json
+import os
 import pickle
 import sys
+import urllib.request
 import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -54,14 +56,42 @@ def reset_explainer_cache() -> None:
     _CACHED_MODEL_PATH = None
 
 
+def _download_model_if_configured() -> Optional[Path]:
+    """Fetch a private trained model binary at startup when MODEL_URL is set."""
+    model_url = os.getenv("MODEL_URL", "").strip()
+    if not model_url:
+        return None
+    try:
+        FINAL_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        req = urllib.request.Request(model_url, headers={"User-Agent": "MarketMind/1.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = resp.read()
+        if not data:
+            return None
+        FINAL_MODEL_PATH.write_bytes(data)
+        logger.info(f"Downloaded latest model artifact from MODEL_URL -> {FINAL_MODEL_PATH}")
+        return FINAL_MODEL_PATH
+    except Exception as exc:
+        logger.warning(f"Failed to download model from MODEL_URL: {exc}")
+        return None
+
+
+def is_model_available() -> bool:
+    """Return True if a trained model file exists locally or can be fetched via MODEL_URL."""
+    return FINAL_MODEL_PATH.exists() or MODEL_PATH.exists() or bool(os.getenv("MODEL_URL", "").strip())
+
+
 def _resolve_model_path() -> Path:
     if FINAL_MODEL_PATH.exists():
         return FINAL_MODEL_PATH
     if MODEL_PATH.exists():
         return MODEL_PATH
+    downloaded = _download_model_if_configured()
+    if downloaded and downloaded.exists():
+        return downloaded
     raise FileNotFoundError(
         f"Model not found at {FINAL_MODEL_PATH} or {MODEL_PATH}. "
-        "Run trainer.py first: python -m src.models.trainer"
+        "Run trainer.py locally or configure MODEL_URL in the environment."
     )
 
 
