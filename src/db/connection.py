@@ -3,7 +3,7 @@ MarketMind Database Connection & Session Management
 """
 
 import os
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 from src.config import DATABASE_URL
 from src.db.models import Base
@@ -47,10 +47,24 @@ def get_session(engine=None):
 
 
 def init_database(engine=None):
-    """Create all tables defined in models.py."""
+    """Create all tables defined in models.py and apply additive column updates."""
     if engine is None:
         engine = get_engine()
     Base.metadata.create_all(engine)
+
+    inspector = inspect(engine)
+    if inspector.has_table("earnings_calls"):
+        existing_cols = {col["name"] for col in inspector.get_columns("earnings_calls")}
+        migrations = [
+            ("date_source", "VARCHAR(50) DEFAULT 'unresolved'"),
+            ("date_verification_status", "VARCHAR(50) DEFAULT 'unresolved'"),
+        ]
+        with engine.begin() as conn:
+            for col_name, col_ddl in migrations:
+                if col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE earnings_calls ADD COLUMN {col_name} {col_ddl}"))
+                    logger.info(f"Added column earnings_calls.{col_name}")
+
     logger.info("Database tables initialized.")
 
 

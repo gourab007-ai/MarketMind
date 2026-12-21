@@ -6,6 +6,7 @@ comply with EDGAR fair-use guidelines) and writes extracted text under
 data/raw/sec_filings/{ticker}/.
 """
 
+import os
 import sys
 import time
 import re
@@ -22,9 +23,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 OUT_DIR = PROJECT_ROOT / "data" / "raw" / "sec_filings"
 
-# EDGAR requires a user-agent identifying yourself
+# SEC EDGAR requires a descriptive User-Agent header (configure via SEC_USER_AGENT in .env)
 HEADERS = {
-    "User-Agent": "MarketMind Academic Research Project gourabg189@gmail.com",
+    "User-Agent": os.getenv("SEC_USER_AGENT", "MarketMind Research Platform contact@example.com"),
     "Accept-Encoding": "gzip, deflate",
 }
 
@@ -34,8 +35,8 @@ COMPANY_CIKS = {
     "INTC" : "0000050863",
     "QCOM" : "0000804328",
     "TSM"  : "0001046179",
-    "ASML" : "0000937556",
-    "MRVL" : "0001058057",
+    "ASML" : "0000937966",
+    "MRVL" : "0001835632",
 }
 
 FORM_TYPES = ["10-Q", "10-K"]

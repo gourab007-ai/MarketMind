@@ -6,6 +6,7 @@ splits Prepared Remarks vs. Q&A, labels speakers, estimates segment timestamps,
 and persists records to SQLite / PostgreSQL.
 """
 
+import csv
 import os
 import sys
 import re
@@ -13,7 +14,6 @@ from datetime import datetime, date
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 
-# Ensure project root in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -22,12 +22,34 @@ import pymupdf
 from loguru import logger
 from sqlalchemy.orm import Session
 
-from src.config import RAW_DATA_DIR, PROCESSED_DATA_DIR
+from src.config import DATA_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR
 from src.db.connection import get_session, init_database
 from src.db.models import (
     Company, EarningsCall, TranscriptSegment,
     SpeakerRole, SegmentType, CallStatus
 )
+
+VERIFIED_DATES_PATH = DATA_DIR / "metadata" / "verified_call_dates.csv"
+VALID_DATE_SOURCES = {"pdf_header", "sec_filing", "investor_relations", "manual_verified", "unresolved"}
+
+
+def load_verified_call_dates(csv_path: Path = VERIFIED_DATES_PATH) -> Dict[Tuple[str, str, int], Dict[str, Any]]:
+    """Load externally verified earnings-call date metadata keyed by (ticker, quarter, fiscal_year)."""
+    lookup: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+    if not csv_path.exists():
+        return lookup
+    try:
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                tkr = (row.get("ticker") or "").strip().upper()
+                qtr = (row.get("quarter") or "").strip().upper()
+                fy_raw = (row.get("fiscal_year") or "").strip()
+                if not (tkr and qtr and fy_raw.isdigit()):
+                    continue
+                lookup[(tkr, qtr, int(fy_raw))] = row
+    except Exception as e:
+        logger.warning(f"Failed loading verified call dates from {csv_path}: {e}")
+    return lookup
 
 COMPANY_PROFILES = {
     "NVDA": {
@@ -139,8 +161,9 @@ def get_mp3_duration_seconds(file_path: Optional[str]) -> float:
 class TranscriptParser:
     """Parses earnings call transcript PDFs into structured metadata, speaker turns, and audio timestamps."""
 
-    def __init__(self):
-        pass
+    def __init__(self, use_verified_metadata: bool = True, verified_dates_path: Path = VERIFIED_DATES_PATH):
+        self.use_verified_metadata = use_verified_metadata
+        self.verified_dates = load_verified_call_dates(verified_dates_path) if use_verified_metadata else {}
 
     def extract_raw_text(self, pdf_path: Path | str) -> str:
         """Extract text from PDF pages, filtering footers, running headers, and special artifacts."""
@@ -253,8 +276,12 @@ class TranscriptParser:
             if fy_text_match:
                 fiscal_year = int(fy_text_match.group(1))
 
-        # Call Date
-        call_date = None
+        # Call Date (strict extraction: never fabricate a fallback calendar date)
+        call_date: Optional[date] = None
+        date_source = "unresolved"
+        verification_status = "unresolved"
+        verified_call_id: Optional[int] = None
+
         date_patterns = [
             r"(\d{1,2}-[A-Za-z]{3,9}-\d{4})",
             r"([A-Za-z]{3,9}\s+\d{1,2},\s*\d{4})",
@@ -268,23 +295,52 @@ class TranscriptParser:
                 for fmt in ["%d-%b-%Y", "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d-%B-%Y"]:
                     try:
                         call_date = datetime.strptime(d_str, fmt).date()
+                        date_source = "pdf_header"
+                        verification_status = "verified"
                         break
                     except ValueError:
                         pass
                 if call_date:
                     break
 
+        # If not present in the PDF header/filename, consult verified metadata CSV
+        if not call_date and self.use_verified_metadata:
+            vrow = self.verified_dates.get((ticker, quarter, fiscal_year))
+            if vrow:
+                vdate_str = (vrow.get("verified_call_date") or "").strip()
+                vsrc = (vrow.get("date_source") or "unresolved").strip()
+                vstat = (vrow.get("verification_status") or "unresolved").strip()
+                cid_raw = (vrow.get("call_id") or "").strip()
+                if cid_raw.isdigit():
+                    verified_call_id = int(cid_raw)
+                if vdate_str:
+                    try:
+                        call_date = datetime.strptime(vdate_str, "%Y-%m-%d").date()
+                        date_source = vsrc if vsrc in VALID_DATE_SOURCES else "manual_verified"
+                        verification_status = vstat or "verified"
+                    except ValueError:
+                        call_date = None
+                        date_source = "unresolved"
+                        verification_status = "unresolved"
+
         if not call_date:
-            call_date = date(fiscal_year - 1, 5, 20)
+            logger.warning(
+                f"Unresolved call_date for {ticker} {quarter} FY{fiscal_year} ({Path(pdf_path).name}); "
+                "leaving call_date=None instead of fabricating a fallback date."
+            )
 
         audio_file = find_audio_for_call(ticker, quarter, fiscal_year)
 
         return {
+            "call_id": verified_call_id,
+            "pdf_filename": Path(pdf_path).name,
             "ticker": ticker,
             "company_name": company_name,
             "quarter": quarter,
             "fiscal_year": fiscal_year,
             "call_date": call_date,
+            "date_source": date_source,
+            "verification_status": verification_status,
             "sector": sector,
             "exchange": exchange,
             "audio_path": audio_file,
@@ -653,6 +709,8 @@ def save_parsed_to_db(parsed_data: Dict[str, Any], session: Optional[Session] = 
                 quarter=meta["quarter"],
                 fiscal_year=meta["fiscal_year"],
                 call_date=meta["call_date"],
+                date_source=meta.get("date_source", "unresolved"),
+                date_verification_status=meta.get("verification_status", "unresolved"),
                 transcript_path=meta["transcript_path"],
                 audio_path=meta.get("audio_path"),
                 audio_uri=meta.get("audio_uri"),
@@ -666,6 +724,8 @@ def save_parsed_to_db(parsed_data: Dict[str, Any], session: Optional[Session] = 
             call.audio_path = meta.get("audio_path")
             call.audio_uri = meta.get("audio_uri")
             call.call_date = meta["call_date"]
+            call.date_source = meta.get("date_source", "unresolved")
+            call.date_verification_status = meta.get("verification_status", "unresolved")
             call.status = CallStatus.COMPLETED
             # Remove old segments for clean refresh
             session.query(TranscriptSegment).filter_by(call_id=call.call_id).delete()

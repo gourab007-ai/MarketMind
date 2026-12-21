@@ -63,6 +63,47 @@ class TestVectorStore(unittest.TestCase):
         # Metadata should contain ticker NVDA
         self.assertEqual(top_match["metadata"].get("ticker"), "NVDA")
 
+    def test_chunking_and_combined_metadata_filters(self):
+        """Verify character chunking bounds and combined metadata filter builder."""
+        from src.rag.vector_store import _build_where_filter, _chunk_text
+
+        chunks = _chunk_text("Semiconductor demand and margin expansion. " * 30, size=512, overlap=64)
+        self.assertGreaterEqual(len(chunks), 2)
+        self.assertTrue(all(50 < len(c) <= 512 for c in chunks))
+        self.assertEqual(_chunk_text(""), [])
+
+        wf = _build_where_filter(ticker="NVDA", doc_type="10-K", call_id="62")
+        self.assertIn("$and", wf)
+        self.assertEqual(len(wf["$and"]), 3)
+
+        # Empty query and unknown ticker should return [] cleanly without raising
+        self.assertEqual(query_similar("", n=3), [])
+        self.assertEqual(query_similar("revenue", n=3, ticker="NONEXISTENT_TICKER"), [])
+
+    def test_agent_mocked_gemini_and_error_handling(self):
+        """Verify MarketMindAgent source attribution under mocked Gemini and graceful fallback when key missing."""
+        from unittest.mock import MagicMock, patch
+        from src.rag.agent import MarketMindAgent, _call_gemini
+
+        agent = MarketMindAgent(use_rag=True)
+        with patch("src.rag.agent.GEMINI_API_KEY", ""):
+            self.assertIn("GEMINI_API_KEY", _call_gemini("hello"))
+            fb = agent.chat(call_id=1, question="What drove revenue this quarter?")
+            self.assertTrue(fb.get("used_fallback"))
+            self.assertIn("answer", fb)
+
+        mock_resp = MagicMock()
+        mock_resp.text = "Grounded answer citing Source 1. Confidence Level: 80%. Educational use only. Not financial advice."
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value = mock_resp
+        with patch("src.rag.agent.GEMINI_API_KEY", "mock-key"), \
+             patch("src.rag.agent._MIN_INTERVAL", 0.0), \
+             patch("google.genai.Client", return_value=mock_client):
+            res = agent.chat(call_id=1, question="Summarize revenue and gross margin.")
+            self.assertFalse(res.get("used_fallback"))
+            self.assertIn("Grounded answer", res["answer"])
+            self.assertIsInstance(res["sources"], list)
+
 
 if __name__ == "__main__":
     unittest.main()

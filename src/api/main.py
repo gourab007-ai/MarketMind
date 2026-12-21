@@ -215,7 +215,7 @@ def list_calls():
                     company_name=company.company_name if company else None,
                     quarter=c.quarter,
                     fiscal_year=c.fiscal_year,
-                    call_date=c.call_date.isoformat(),
+                    call_date=c.call_date.isoformat() if c.call_date else "unresolved",
                     status=c.status.value if c.status else "completed",
                     signal=sig.predicted_direction.value if sig else None,
                     confidence=sig.confidence if sig else None,
@@ -246,7 +246,7 @@ def get_call_details(call_id: int):
             "company_name": company.company_name if company else None,
             "quarter": call.quarter,
             "fiscal_year": call.fiscal_year,
-            "call_date": call.call_date.isoformat(),
+            "call_date": call.call_date.isoformat() if call.call_date else "unresolved",
             "status": call.status.value if call.status else "completed",
             "segments_count": segments_count,
             "signal": {
@@ -624,26 +624,26 @@ def get_signal_with_shap(call_id: int):
             acct = session.query(AccountabilityFinding).filter_by(call_id=call_id).all()
             matrix_row = _get_cached_feature_row(call_id, session) or {}
 
-            def _fval(key: str, default: float) -> float:
+            def _fval(key: str) -> Optional[float]:
                 val = matrix_row.get(key)
                 if val is None or val != val:  # handles NaN
-                    return default
+                    return None
                 return float(val)
 
             feat_vec = {
-                "sent_ceo": avg_sent.get("ceo", _fval("sent_ceo", 0.0)),
-                "sent_cfo": avg_sent.get("cfo", _fval("sent_cfo", 0.0)),
-                "sent_analyst": avg_sent.get("analyst", _fval("sent_analyst", 0.0)),
-                "sent_ceo_delta": _fval("sent_ceo_delta", avg_sent.get("ceo", 0.0) - avg_sent.get("cfo", 0.0)),
-                "sent_cfo_delta": _fval("sent_cfo_delta", 0.0),
-                "evasion_mean": avg_evasion if evas else _fval("evasion_mean", 0.14),
-                "evasion_max": max((e.evasion_score for e in evas), default=_fval("evasion_max", 0.50)),
-                "evasive_count": float(evasive_cnt) if evas else _fval("evasive_count", 0.0),
-                "revenue_qoq_pct": _fval("revenue_qoq_pct", 16.8 if sig.predicted_direction.value == "positive" else -6.2),
-                "margin_qoq_pp": _fval("margin_qoq_pp", 1.4 if sig.predicted_direction.value == "positive" else -3.8),
-                "discrepancy_count": float(len(acct)) if acct else _fval("discrepancy_count", 0.0),
-                "momentum_30d": _fval("momentum_30d", 0.0),
-                "volatility_30d": _fval("volatility_30d", 30.0),
+                "sent_ceo": avg_sent.get("ceo", _fval("sent_ceo")),
+                "sent_cfo": avg_sent.get("cfo", _fval("sent_cfo")),
+                "sent_analyst": avg_sent.get("analyst", _fval("sent_analyst")),
+                "sent_ceo_delta": _fval("sent_ceo_delta"),
+                "sent_cfo_delta": _fval("sent_cfo_delta"),
+                "evasion_mean": avg_evasion if evas else _fval("evasion_mean"),
+                "evasion_max": max((e.evasion_score for e in evas), default=_fval("evasion_max")),
+                "evasive_count": float(evasive_cnt) if evas else _fval("evasive_count"),
+                "revenue_qoq_pct": _fval("revenue_qoq_pct"),
+                "margin_qoq_pp": _fval("margin_qoq_pp"),
+                "discrepancy_count": float(len(acct)) if acct else (_fval("discrepancy_count") or 0.0),
+                "momentum_30d": _fval("momentum_30d"),
+                "volatility_30d": _fval("volatility_30d"),
             }
 
             shap_result = predict_with_shap(feat_vec)
@@ -727,10 +727,15 @@ def list_predictions():
         df = pd.read_parquet(matrix_path)
         df = predict_batch(df)
 
+        pred_df = df[["call_id", "ticker", "quarter", "fiscal_year",
+                      "label", "predicted_label", "confidence"]].copy()
+        records = pred_df.to_dict(orient="records")
+        for rec in records:
+            if pd.isna(rec.get("label")):
+                rec["label"] = None
         return {
-            "total": len(df),
-            "predictions": df[["call_id", "ticker", "quarter", "fiscal_year",
-                                "label", "predicted_label", "confidence"]].to_dict(orient="records"),
+            "total": len(records),
+            "predictions": records,
         }
     except Exception as e:
         logger.error(f"Prediction error: {e}")
@@ -757,6 +762,14 @@ def get_drift_report():
         report = monitor.run_drift_analysis()
         monitor.save_reports(report)
         return report
+    except FileNotFoundError:
+        return {
+            "overall_status": "UNAVAILABLE",
+            "message": "No local feature matrix or drift report available. Run the training pipeline first.",
+            "feature_metrics": {},
+            "prediction_drift": {},
+            "recommendations": [],
+        }
     except Exception as e:
         logger.error(f"Drift report generation failed: {e}")
         raise HTTPException(status_code=500, detail="Internal server error generating drift report.")
@@ -792,29 +805,29 @@ def trigger_retraining(req: Optional[RetrainRequest] = None):
         from src.models.trainer import run_training
         from src.models.monitoring import DriftMonitor
 
-        train_years = req.train_years if req and req.train_years else [2023, 2024, 2025]
-
-        cur_years = [2026] if 2025 in train_years else [2025, 2026]
-        val_years = [2025] if 2025 not in train_years else [2024]
-        run_name = f"walk_forward_expanding_{'_'.join(map(str, train_years))}"
+        train_years = req.train_years if req and req.train_years else [2023, 2024]
+        val_years = [2025]
+        test_years = [2026]
+        run_name = f"strict_chronological_{'_'.join(map(str, train_years))}"
 
         model, features, metrics = run_training(
             train_years=train_years,
             val_years=val_years,
-            test_years=cur_years,
+            test_years=test_years,
             run_name=run_name,
         )
 
         monitor = DriftMonitor()
-        drift_report = monitor.run_drift_analysis(ref_years=train_years, cur_years=cur_years)
+        drift_report = monitor.run_drift_analysis(ref_years=train_years, cur_years=[2025, 2026])
         monitor.save_reports(drift_report)
         monitor.log_to_mlflow(drift_report)
 
         return {
             "status": "success",
-            "message": f"Model successfully retrained on years {train_years}.",
+            "message": f"Model retrained on strict chronological split (train={train_years}, val={val_years}, test={test_years}).",
             "train_years": train_years,
-            "test_years": cur_years,
+            "val_years": val_years,
+            "test_years": test_years,
             "metrics": metrics,
             "drift_report": drift_report,
         }

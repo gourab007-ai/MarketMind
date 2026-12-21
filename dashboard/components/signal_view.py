@@ -17,17 +17,18 @@ from dashboard.styles import TOKENS, badge_html
 
 def _get_oos_metrics_label() -> str:
     """Load 2026 holdout accuracy and Macro F1 from model_metrics.json."""
-    metrics_path = Path(__file__).resolve().parent.parent.parent / "models" / "model_metrics.json"
-    try:
-        if metrics_path.exists():
-            data = json.loads(metrics_path.read_text(encoding="utf-8"))
-            test_m = data.get("test", {})
-            acc = float(test_m.get("accuracy", 0.5294)) * 100
-            f1 = float(test_m.get("f1_macro", 0.4917))
-            return f"Walk-Forward LightGBM (2026 Holdout: Accuracy {acc:.1f}% | Macro F1 {f1:.2f})"
-    except Exception:
-        pass
-    return "Walk-Forward LightGBM (2026 Holdout: Accuracy 52.9% | Macro F1 0.49)"
+    root = Path(__file__).resolve().parent.parent.parent
+    for metrics_path in (root / "reports" / "model_metrics.json", root / "models" / "model_metrics.json"):
+        try:
+            if metrics_path.exists():
+                data = json.loads(metrics_path.read_text(encoding="utf-8"))
+                test_m = data.get("test", {})
+                acc = float(test_m.get("accuracy", 0.0)) * 100
+                f1 = float(test_m.get("f1_macro", 0.0))
+                return f"Strict Walk-Forward LightGBM (2026 Holdout: Accuracy {acc:.1f}% | Macro F1 {f1:.2f})"
+        except Exception:
+            pass
+    return "Strict Walk-Forward LightGBM (2026 Holdout)"
 
 
 def build_shap_waterfall_figure(shap_data: dict[str, Any], base_value: float = 0.0) -> go.Figure:
@@ -64,9 +65,10 @@ def build_shap_waterfall_figure(shap_data: dict[str, Any], base_value: float = 0
         )
     )
 
+    explained_cls = str(shap_data.get("explained_class") or shap_data.get("predicted_label") or "Predicted Class").upper()
     fig.update_layout(
         title={
-            "text": "<b>SHAP Attribution Waterfall (Base Expectation → Final Return Signal)</b>",
+            "text": f"<b>SHAP Attribution Waterfall — {explained_cls} Class (Log-Odds)</b>",
             "font": {"size": 13, "color": TOKENS["text_primary"], "family": "JetBrains Mono"},
         },
         paper_bgcolor="rgba(0,0,0,0)",
@@ -87,7 +89,7 @@ def build_shap_waterfall_figure(shap_data: dict[str, Any], base_value: float = 0
             "zeroline": True,
             "zerolinecolor": TOKENS["border_strong"],
             "tickfont": {"family": "JetBrains Mono"},
-            "title": {"text": "SHAP Contribution (log-odds / return %)", "font": {"size": 10.5}},
+            "title": {"text": f"SHAP Contribution ({explained_cls} log-odds)", "font": {"size": 10.5}},
         },
     )
     return fig
@@ -149,25 +151,32 @@ def render_signal_view(signal_data: dict[str, Any], backtest_data: dict[str, Any
 
     with top_col2:
         # Plotly SHAP Waterfall
-        base_val = signal_data.get("base_value", 0.05)
+        base_val = signal_data.get("base_value", shap_data.get("base_value", 0.0))
         fig_waterfall = build_shap_waterfall_figure(shap_data, base_value=base_val)
         st.plotly_chart(fig_waterfall, use_container_width=True, config={"displayModeBar": False})
 
     # Detailed Feature Attribution Table
     shap_vals = shap_data.get("shap_values", [])
     if shap_vals:
-        st.markdown('<div class="mm-section-hdr" style="margin-top:14px;">Feature Attribution Details (TreeExplainer Breakdown)</div>', unsafe_allow_html=True)
+        explained_cls = str(shap_data.get("explained_class") or pred_signal).upper()
+        st.markdown(
+            f'<div class="mm-section-hdr" style="margin-top:14px;">Feature Attribution Details (TreeExplainer — {explained_cls} Log-Odds)</div>',
+            unsafe_allow_html=True,
+        )
 
         rows = []
         for s in shap_vals:
-            val = s.get("value", 0.0)
-            shap_v = s.get("shap_value", 0.0)
-            direction = "Bullish" if shap_v > 0 else "Bearish"
+            val = s.get("value")
+            shap_v = float(s.get("shap_value", 0.0))
+            direction = s.get("direction") or (
+                f"Toward {explained_cls}" if shap_v > 0
+                else (f"Away from {explained_cls}" if shap_v < 0 else "No effect")
+            )
             rows.append({
                 "Feature": s.get("feature", "unknown"),
-                "Observed Value": f"{val:.2f}" if isinstance(val, (int, float)) else str(val),
-                "SHAP Attribution": f"{shap_v:+.4f}",
-                "Market Impact": direction,
+                "Observed Value": "N/A" if val is None else (f"{val:.4f}" if isinstance(val, float) else str(val)),
+                "SHAP Attribution (log-odds)": f"{shap_v:+.5f}",
+                "Class Impact": direction,
             })
 
         df_shap = pd.DataFrame(rows)

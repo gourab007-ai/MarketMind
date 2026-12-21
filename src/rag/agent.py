@@ -394,13 +394,24 @@ class MarketMindAgent:
             return {"answer": f"No data found for call_id={call_id}.", "sources": [], "call_id": call_id}
 
         rag_context = ""
-        sources     = []
+        sources = []
         if self.use_rag:
             try:
                 from src.rag.vector_store import query_similar
                 results = query_similar(question, n=5, ticker=ctx["ticker"])
-                rag_context = _retrieve_context(question, ctx["ticker"], call_id)
-                sources = [{"text": r["text"][:200], "metadata": r["metadata"]} for r in results]
+                if results:
+                    lines = []
+                    for i, r in enumerate(results, 1):
+                        meta = r["metadata"]
+                        src = f"[{meta.get('ticker', '')} {meta.get('doc_type', '')} {meta.get('quarter', '')} {meta.get('year', '')}]"
+                        lines.append(f"Source {i} {src}:\n{r['text'][:600]}")
+                    rag_context = "\n\n---\n\n".join(lines)
+                    sources = [
+                        {"text": r["text"][:200], "metadata": r["metadata"], "distance": r.get("distance")}
+                        for r in results
+                    ]
+                else:
+                    rag_context = "No relevant context found in vector store."
             except Exception as e:
                 logger.warning(f"RAG unavailable: {e}")
                 rag_context = ctx["transcript_preview"]
@@ -408,7 +419,7 @@ class MarketMindAgent:
         prompt = _build_chat_prompt(ctx, question, rag_context)
         answer = _call_gemini(prompt, temperature=0.3)
 
-        # Fallback to smart forensic citations response if Gemini is unconfigured or failed
+        # Fallback to structured citation response if Gemini is unconfigured or fails
         if not answer or answer.startswith("[Gemini API error") or answer.startswith("⚠️ GEMINI_API_KEY"):
             from dashboard.api_client import generate_smart_fallback_response
             smart_resp = generate_smart_fallback_response(question, call_id)
@@ -416,17 +427,19 @@ class MarketMindAgent:
                 "answer": smart_resp["answer"],
                 "sources": sources or smart_resp.get("citations", []),
                 "citations": smart_resp.get("citations", []),
+                "used_fallback": True,
                 "call_id": call_id,
                 "ticker": ctx["ticker"],
                 "quarter": f"{ctx['quarter']} FY{ctx['fiscal_year']}",
             }
 
         return {
-            "answer"  : answer,
-            "sources" : sources,
-            "call_id" : call_id,
-            "ticker"  : ctx["ticker"],
-            "quarter" : f"{ctx['quarter']} FY{ctx['fiscal_year']}",
+            "answer": answer,
+            "sources": sources,
+            "used_fallback": False,
+            "call_id": call_id,
+            "ticker": ctx["ticker"],
+            "quarter": f"{ctx['quarter']} FY{ctx['fiscal_year']}",
         }
 
     def run_forensic_audit(self, call_id: int) -> dict:

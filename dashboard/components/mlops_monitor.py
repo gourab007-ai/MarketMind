@@ -276,18 +276,18 @@ def render_mlops_monitor(drift_data: dict[str, Any], api_client: Any = None):
             unsafe_allow_html=True,
         )
 
-        if st.button("⚡ Retrain Walk-Forward Model (2023–2025)", key="btn_retrain_walk_forward", help="Incorporate 2025 calls to adapt model to higher macro volatility regime"):
-            with st.spinner("Retraining LightGBM on 2023–2025 walk-forward split & logging to MLflow..."):
+        if st.button("⚡ Retrain Strict Chronological Model (2023–2024)", key="btn_retrain_walk_forward", help="Retrain LightGBM strictly on 2023-2024 with 2025 validation and 2026 holdout test"):
+            with st.spinner("Retraining LightGBM on strict 2023–2024 / 2025 / 2026 split & logging to MLflow..."):
                 res = None
                 if api_client and hasattr(api_client, "retrain_model"):
-                    res = api_client.retrain_model(train_years=[2023, 2024, 2025])
+                    res = api_client.retrain_model(train_years=[2023, 2024])
                 else:
                     try:
                         from src.models.trainer import run_training
                         from src.models.monitoring import DriftMonitor
-                        run_training(train_years=[2023, 2024, 2025], val_years=[2024], test_years=[2026], run_name="walk_forward_expanding_2023_2025")
+                        run_training(train_years=[2023, 2024], val_years=[2025], test_years=[2026], run_name="strict_chronological_2023_2024")
                         monitor = DriftMonitor()
-                        report = monitor.run_drift_analysis(ref_years=[2023, 2024, 2025], cur_years=[2026])
+                        report = monitor.run_drift_analysis(ref_years=[2023, 2024], cur_years=[2025, 2026])
                         monitor.save_reports(report)
                         monitor.log_to_mlflow(report)
                         res = {"status": "success", "drift_report": report}

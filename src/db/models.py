@@ -92,7 +92,9 @@ class EarningsCall(Base):
     company_id = Column(Integer, ForeignKey("companies.company_id"), nullable=False)
     quarter = Column(String(5), nullable=False)  # Q1, Q2, Q3, Q4
     fiscal_year = Column(Integer, nullable=False)
-    call_date = Column(Date, nullable=False)
+    call_date = Column(Date, nullable=True)
+    date_source = Column(String(50), default="unresolved")
+    date_verification_status = Column(String(50), default="unresolved")
     audio_path = Column(String(500))
     audio_uri = Column(String(500))  # path/URI for audio clip playback
     transcript_path = Column(String(500))

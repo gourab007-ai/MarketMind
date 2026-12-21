@@ -70,6 +70,28 @@ class TestTranscriptParser(unittest.TestCase):
         types = {s["segment_type"] for s in segments}
         self.assertIn(SegmentType.PREPARED_REMARKS, types)
 
+    def test_no_may20_fallback_date_for_undated_transcript(self):
+        """Missing PDF dates must remain None/unresolved instead of fabricating May 20."""
+        raw_parser = TranscriptParser(use_verified_metadata=False)
+        meta = raw_parser.extract_metadata(
+            Path("data/raw/transcripts/AMD/2024/AMD_Q1_2024.pdf"),
+            "AMD Fiscal First Quarter 2024 Financial Results without any calendar date.",
+        )
+        self.assertIsNone(meta["call_date"])
+        self.assertEqual(meta["date_source"], "unresolved")
+        self.assertEqual(meta["verification_status"], "unresolved")
+
+    def test_pdf_header_date_extraction_tracks_source(self):
+        """Genuine PDF header dates should set date_source='pdf_header'."""
+        raw_parser = TranscriptParser(use_verified_metadata=False)
+        meta = raw_parser.extract_metadata(
+            Path("data/raw/transcripts/NVDA/2026/NVDA_Q4_2026.pdf"),
+            "NVIDIA Corp. (NVDA) Q4 2026 Earnings Call\nDate: February 25, 2026\n",
+        )
+        self.assertEqual(str(meta["call_date"]), "2026-02-25")
+        self.assertEqual(meta["date_source"], "pdf_header")
+        self.assertEqual(meta["verification_status"], "verified")
+
 
 if __name__ == "__main__":
     unittest.main()

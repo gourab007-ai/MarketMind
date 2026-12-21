@@ -16,6 +16,12 @@ from src.models.monitoring import (
 )
 
 
+HAS_LOCAL_DRIFT_INPUTS = (
+    (Path("models/final_model.pkl").exists() or Path("models/lightgbm_marketmind_v1.pkl").exists())
+    and (Path("data/processed/train_matrix.parquet").exists() or Path("data/processed/features/train_matrix.parquet").exists())
+)
+
+
 class TestDriftMonitoring(unittest.TestCase):
     def test_psi_identical_distributions(self):
         """PSI of identical distributions should be ~0.0."""
@@ -50,6 +56,7 @@ class TestDriftMonitoring(unittest.TestCase):
         self.assertTrue(res["drift_detected"])
         self.assertLess(res["p_value"], 0.05)
 
+    @unittest.skipUnless(HAS_LOCAL_DRIFT_INPUTS, "Requires local feature matrix and trained model artifacts")
     def test_drift_monitor_analysis_schema(self):
         """DriftMonitor returns complete structured report dictionary."""
         monitor = DriftMonitor()
@@ -69,6 +76,7 @@ class TestDriftMonitoring(unittest.TestCase):
             self.assertIn("drift_level", metrics)
             self.assertIn(metrics["drift_level"], ["STABLE", "MODERATE", "CRITICAL"])
 
+    @unittest.skipUnless(HAS_LOCAL_DRIFT_INPUTS, "Requires local feature matrix and trained model artifacts")
     def test_drift_report_generation(self):
         """DriftMonitor saves valid JSON and HTML reports."""
         monitor = DriftMonitor()
@@ -84,6 +92,32 @@ class TestDriftMonitoring(unittest.TestCase):
 
         html_text = html_path.read_text(encoding="utf-8")
         self.assertIn("MarketMind — Feature & Prediction Drift Monitor", html_text)
+
+    @unittest.skipUnless(HAS_LOCAL_DRIFT_INPUTS and Path("reports/drift_report.json").exists(), "Requires local dataset, model, and drift report artifacts")
+    def test_zero_variance_and_psi_ks_separation(self):
+        """Zero-variance features must be flagged NOT_APPLICABLE and PSI never conflated with KS significance."""
+        monitor = DriftMonitor()
+        report = monitor.run_drift_analysis(ref_years=[2023, 2024], cur_years=[2026])
+
+        self.assertEqual(report["reference_years"], [2023, 2024])
+        self.assertEqual(report["current_years"], [2026])
+        self.assertIn("discrepancy_count", report["zero_variance_features"])
+        self.assertEqual(report["feature_metrics"]["discrepancy_count"]["psi_level"], "NOT_APPLICABLE")
+        self.assertFalse(report["feature_metrics"]["discrepancy_count"]["ks_significant"])
+
+        # High PSI without KS significance (momentum_30d: p >= 0.05) must NOT be flagged ks_significant
+        mom = report["feature_metrics"]["momentum_30d"]
+        self.assertGreaterEqual(mom["psi"], PSI_CRITICAL_THRESHOLD)
+        self.assertFalse(mom["ks_significant"])
+
+        # Phase 8 deliverables exist
+        for p in (
+            Path("reports/drift_report.json"),
+            Path("reports/drift_analysis.md"),
+            Path("reports/figures/drift_psi_ks_summary.png"),
+            Path("reports/figures/drift_distributions.png"),
+        ):
+            self.assertTrue(p.exists(), f"Missing Phase 8 artifact: {p}")
 
 
 if __name__ == "__main__":

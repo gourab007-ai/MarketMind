@@ -22,8 +22,12 @@ venv/
 env/
 .venv/
 
-# Environment Variables
+# Environment Variables & Secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 
 # IDE
 .vscode/
@@ -34,43 +38,60 @@ env/
 # Jupyter Notebooks
 .ipynb_checkpoints/
 
-# Data (large files - don't commit raw data)
-data/raw/audio/
-data/raw/transcripts/uploaded/
-data/raw/market_data/
-data/raw/sec_filings/
+# ==============================================================================
+# Private Research Datasets, Models, Reports & Academic Deliverables
+# (Kept intact locally; excluded from public GitHub portfolio)
+# ==============================================================================
+
+# Raw & Processed Datasets
+data/raw/**
+data/processed/**
+data/metadata/
+data/evaluation/
 data/vector_store/
-data/processed/transcripts/
-data/processed/embeddings/
 data/external/
 *.wav
 *.mp3
 *.mp4
 
-# Keep folder structure with .gitkeep
+# Preserve empty folder layout for clean clone / Docker builds
+!data/raw/
+!data/raw/audio/
 !data/raw/audio/.gitkeep
+!data/raw/transcripts/
 !data/raw/transcripts/.gitkeep
+!data/raw/filings/
 !data/raw/filings/.gitkeep
+!data/raw/market_data/
 !data/raw/market_data/.gitkeep
+!data/processed/
+!data/processed/transcripts/
 !data/processed/transcripts/.gitkeep
+!data/processed/features/
 !data/processed/features/.gitkeep
+!data/processed/embeddings/
 !data/processed/embeddings/.gitkeep
 !data/external/.gitkeep
 
-# Explicitly track processed feature matrices (small, needed for walk-forward retraining in cloud)
-!data/processed/features/*.parquet
-!data/processed/features/*.csv
+# Trained Model Binaries & Experimental Metrics
+models/*.pkl
+models/*.joblib
+models/model_metrics.json
+models/drift_report.json
+!models/.gitkeep
+!models/feature_columns.json
 
-# MLflow
+# Research Reports, Academic Figures & IEEE Manuscript
+reports/*
+!reports/.gitkeep
+src/reporting/build_ieee_paper.py
+src/reporting/generate_paper_figures.py
+
+# MLflow & Databases
 mlruns/
 mlflow/artifacts/
-
-# Reports (generated)
-reports/*.pdf
-reports/*.html
-
-# Database
 *.db
+*.sqlite
 *.sqlite3
 
 # OS
@@ -83,3 +104,6 @@ docker/data/
 # Logs
 *.log
 logs/
+
+# Local Export Bundles
+verification_bundle/

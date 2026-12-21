@@ -235,7 +235,7 @@ class ReportGenerator:
             md_content = f"""# 🧠 MarketMind Financial Intelligence Report
 
 ## {company.company_name} ({company.ticker}) | {call.quarter} FY{call.fiscal_year}
-- **Call Date:** {call.call_date.strftime('%B %d, %Y')}
+- **Call Date:** {call.call_date.strftime('%B %d, %Y') if call.call_date else 'Unresolved'}
 - **Sector:** {company.sector} | **Exchange:** {company.exchange}
 - **Pipeline Status:** Completed | **Model Version:** {sig.model_version}
 
@@ -362,7 +362,7 @@ class ReportGenerator:
                 Paragraph("MarketMind Financial Intelligence Report", title_style),
                 Paragraph(
                     f"<b>{company.company_name} ({company.ticker})</b> | {call.quarter} FY{call.fiscal_year} "
-                    f"| Call Date: {call.call_date.strftime('%B %d, %Y')} | Model: {sig.model_version}",
+                    f"| Call Date: {call.call_date.strftime('%B %d, %Y') if call.call_date else 'Unresolved'} | Model: {sig.model_version}",
                     body_style,
                 ),
                 Spacer(1, 10),
