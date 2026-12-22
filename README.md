@@ -231,4 +231,4 @@ MarketMind/
 
 ## Licensing & Reuse Notice
 
-No `LICENSE` file is currently included in this repository. **All rights are reserved; no license is granted for reuse, modification, or redistribution** unless an explicit license is added by the author.
+No `LICENSE` file is currently included in this repository. **All rights are reserved; no license is granted for reuse, modification, or redistribution** .
